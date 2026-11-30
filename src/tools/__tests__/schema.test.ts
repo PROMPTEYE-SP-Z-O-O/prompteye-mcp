@@ -113,7 +113,7 @@ describe("article schema", () => {
     expect(result.content).toEqual([
       {
         type: "text",
-        text: "PromptEye API error 404 (not_found): The resource does not exist, or the API key does not reach it.",
+        text: "PromptEye API error 404 (not_found): Article not found",
       },
     ]);
   });

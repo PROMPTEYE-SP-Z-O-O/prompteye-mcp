@@ -167,7 +167,8 @@ export function registerContentTools(server: McpServer, { client }: ToolContext)
         "by the user's own assistant from the brief — as the article of a content brief, so it is stored in " +
         "PromptEye at the brief and the prompt it measures and shows in the app's Content library. Use it " +
         "when the user wrote the article themselves or had you write it from get_content_brief; do not use " +
-        "create_article for that, which has PromptEye write the text. The brief must be `ready`. Nothing is " +
+        "create_article for that, which has PromptEye write the text. The brief must be `ready`. It works " +
+        "only for a brief of kind `article`: a page plan (kind `page_plan`) is refused with a conflict. Nothing is " +
         "generated and nothing counts against the plan's monthly article limit. A brief has one article: " +
         "when it has none, this creates it as a `draft`; when it already has one, the text replaces the " +
         "current text and the article keeps its status. It is refused while PromptEye is still writing the " +

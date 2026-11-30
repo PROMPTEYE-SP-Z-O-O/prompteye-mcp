@@ -1,4 +1,4 @@
-/** A human message for every error code the PromptEye API documents. */
+/** A fallback message for every error code the PromptEye API documents, used when the API sends none. */
 export const API_ERROR_MESSAGES: Record<string, string> = {
   unauthorized: "The API key is missing, malformed or revoked.",
   insufficient_scope: "The API key is valid but not allowed to do this.",
@@ -14,13 +14,14 @@ export const API_ERROR_MESSAGES: Record<string, string> = {
   internal_error: "PromptEye failed on its side. Retrying a moment later is safe.",
 };
 
-/** Codes whose API message names the exact limit hit, so it wins over the generic text above. */
-const SPECIFIC_API_MESSAGE_CODES = new Set(["rate_limited"]);
+/** Codes whose text above tells the model what to do next, which the API's own message does not; it follows that message. */
+const HOST_GUIDANCE_CODES = new Set(["project_metrics_rebuilding", "internal_error"]);
 
 function messageFor(code: string | undefined, apiMessage: string | undefined, status: number): string {
-  const generic = code ? API_ERROR_MESSAGES[code] : undefined;
-  const preferred = code && SPECIFIC_API_MESSAGE_CODES.has(code) ? apiMessage ?? generic : generic ?? apiMessage;
-  return preferred ?? `The PromptEye API responded with HTTP ${status}.`;
+  const ownMessage = apiMessage?.trim();
+  const fallback = code ? API_ERROR_MESSAGES[code] : undefined;
+  if (ownMessage && fallback && code && HOST_GUIDANCE_CODES.has(code)) return `${ownMessage} ${fallback}`;
+  return ownMessage || fallback || `The PromptEye API responded with HTTP ${status}.`;
 }
 
 export type ApiErrorDetail = { field: string; message: string };
