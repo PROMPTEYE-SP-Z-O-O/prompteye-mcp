@@ -145,7 +145,9 @@ export const CONTENT_GENERATION =
   "prompt where the brand is weak, publish it, then measure whether that prompt's visibility and " +
   "citations move. Generation starts from a content brief: PromptEye fans the target prompt out into " +
   "the phrases people ask around it, keeps the ones that belong in this article, sets aside the ones " +
-  "that deserve an article of their own, and writes a title and an H2/H3 outline from them. " +
+  "that deserve an article of their own, and writes a title and an H2/H3 outline from them; for a " +
+  "tracked prompt on an account with the content wizard it may write a page plan for a category, " +
+  "service or brand page instead. " +
   "create_content_brief orders one and get_content_brief reads it. create_article then writes the " +
   "article from a ready brief, from the brand description, the knowledge documents picked for it and the " +
   "chosen writing style; save_article stores text written outside PromptEye as a brief's article, get_article reads its text and list_articles lists the project's articles, also " +

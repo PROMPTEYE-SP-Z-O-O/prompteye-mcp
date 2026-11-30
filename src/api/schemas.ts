@@ -886,14 +886,74 @@ export const ContentBriefOutlineItemSchema = z.object({
     .describe("Whether the original section already answered directly; set only when origin is existing."),
 });
 
+/** The kinds of page the content wizard writes for, as POST /v1/content/briefs accepts them in `pageType`. */
+export const CONTENT_PAGE_TYPES = [
+  "guide_article",
+  "comparison_article",
+  "category",
+  "product",
+  "service",
+  "brand",
+] as const;
+
+export const ContentBriefRecommendationSchema = z.object({
+  pageType: z
+    .string()
+    .describe("guide_article, comparison_article, category, product, service or brand: the kind of page that wins this prompt."),
+  action: z
+    .string()
+    .describe(
+      "What to do on the client site: expand, add_section, add_paragraph_faq, new_article, brand_in_cited_fragment (get the brand into the fragment AI already cites), propose_new_page or external_portal."
+    ),
+  targetUrl: z.string().nullable().describe("The client page the content goes to. null = a new page or an external portal."),
+  pageTopic: z.string().describe("What the page is about."),
+  rationale: z.string().describe("Why this page type and this page, in the language of the project."),
+  fanoutQuestions: z.array(z.string()).describe("The questions AI assistants asked around the prompt, which the content should answer."),
+});
+
+export const ContentPagePlanFactSchema = z.object({
+  text: z.string(),
+  url: z.string().describe("The client page the fact was read from."),
+});
+
+export const ContentPagePlanSectionSchema = z.object({
+  heading: z.string(),
+  purpose: z.string().describe("What the section is for."),
+  contents: z.string().describe("What the section should say."),
+  seoPhrases: z.array(z.string()),
+  fanoutQuestions: z.array(z.string()),
+  table: z.boolean().describe("Whether the section is best written as a table."),
+  facts: z.array(ContentPagePlanFactSchema).describe("Facts from the client pages to use here."),
+});
+
+export const ContentPagePlanSchema = z.object({
+  h1: z.string().nullable().describe("The H1 of a new page. null = the page keeps its own."),
+  address: z.string().nullable().describe("The address proposed for a new page. null = an existing page."),
+  metaTitle: z.string(),
+  metaDescription: z.string(),
+  aboveList: z.string().nullable().describe("The short text above the product list of a category page. null = none."),
+  sections: z.array(ContentPagePlanSectionSchema),
+  faq: z.array(z.string()),
+  insertAfter: z
+    .string()
+    .nullable()
+    .describe("The heading of the existing page the new section goes after. null = no section is added."),
+  keep: z.array(z.string()).describe("Parts of the existing page to keep as they are."),
+  skipped: z.array(z.string()).describe("Questions left out for lack of data."),
+});
+
 export const ContentBriefSchema = z.object({
   id: z.string(),
-  status: z.string().describe("processing until generated, then ready (title and outline filled in) or error."),
+  status: z
+    .string()
+    .describe(
+      "processing until generated, then ready (title and outline filled in for an article, pagePlan for a page plan) or error."
+    ),
   projectId: z.string(),
   trackerId: z.string().nullable().describe("The tracked prompt the brief is linked to. null = requested standalone."),
   prompt: z.string(),
   error: z.string().nullable().describe("Why generation failed. null unless status is error."),
-  title: z.string().nullable().describe("Generated article title. null until status is ready."),
+  title: z.string().nullable().describe("Generated article title. null until status is ready, and always for a page plan, whose title is pagePlan.metaTitle."),
   originalTitle: z
     .string()
     .nullable()
@@ -923,6 +983,16 @@ export const ContentBriefSchema = z.object({
     .describe(
       "How much of the phrase coverage the existing article already had, in whole percent 0-100. null = no existing article, or not ready yet."
     ),
+  kind: z
+    .string()
+    .nullable()
+    .describe(
+      "article (the title and outline fields) or page_plan (see pagePlan). A brief of a tracked prompt is a page_plan for category, service and brand pages and an article otherwise. Set on every ready brief; null while the page type is being chosen."
+    ),
+  recommendation: ContentBriefRecommendationSchema.nullable().describe(
+    "The page type, action and page chosen for the tracked prompt. null = brief requested without promptId, on an account without the content wizard (kind is then article), or the page type is not chosen yet; read kind rather than waiting for this."
+  ),
+  pagePlan: ContentPagePlanSchema.nullable().describe("The plan of the page text; set only when kind is page_plan and the brief is ready."),
   requestedAt: timestamp("When the brief was requested"),
   readyAt: z.string().nullable().describe("When it finished, ISO 8601 in UTC. null = not finished yet."),
 });
@@ -1003,12 +1073,16 @@ export type CreateContentBriefInput = {
   projectId: string;
   prompt: string;
   trackerId?: string;
+  pageType?: (typeof CONTENT_PAGE_TYPES)[number];
+  targetUrl?: string;
 };
 
 export type ContentBrief = z.infer<typeof ContentBriefSchema>;
 export type ContentBriefPhrase = z.infer<typeof ContentBriefPhraseSchema>;
 export type ContentBriefSeparateArticle = z.infer<typeof ContentBriefSeparateArticleSchema>;
 export type ContentBriefOutlineItem = z.infer<typeof ContentBriefOutlineItemSchema>;
+export type ContentBriefRecommendation = z.infer<typeof ContentBriefRecommendationSchema>;
+export type ContentPagePlan = z.infer<typeof ContentPagePlanSchema>;
 
 export const SCAN_FREQUENCY_VALUES = ["thriceDaily", "twiceDaily", "daily", "everyTwoDays", "weekly"] as const;
 

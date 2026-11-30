@@ -95,6 +95,23 @@ describe("PromptEyeApi", () => {
     });
   });
 
+  it("shows the API's own message for a rate limit, which names the limit hit", async () => {
+    const message =
+      "Too many briefs through the content wizard: at most 5 per tracked prompt in 10 minutes and 50 per project a day.";
+    const { api } = stubFetch(json(429, { error: { code: "rate_limited", message } }));
+
+    const error = await api.contentBriefs.get("b1").catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ status: 429, code: "rate_limited", message });
+    expect(toolMessageFor(error)).toContain(message);
+  });
+
+  it("falls back to the generic rate-limit text when the API sends no message", async () => {
+    const { api } = stubFetch(json(429, { error: "RATE_LIMITED" }));
+
+    await expect(api.account.get()).rejects.toMatchObject({ message: "Too many requests for this API key." });
+  });
+
   it("shows the API's own message for a failed validation", async () => {
     const message = "No prompt group with this identifier is in this project.";
     const { api } = stubFetch(json(400, { error: { code: "invalid_request", message } }));
@@ -559,6 +576,9 @@ describe("PromptEyeApi", () => {
       separateArticles: null,
       outline: null,
       sourceTextMatchPercentage: null,
+      kind: null,
+      recommendation: null,
+      pagePlan: null,
       requestedAt: "2026-09-28T09:24:11.000Z",
       readyAt: null,
     };
@@ -578,6 +598,68 @@ describe("PromptEyeApi", () => {
         prompt: "best crm for small teams",
         trackerId: "m42",
       });
+    });
+
+    it("sends the page type, client page chosen for a tracked prompt", async () => {
+      const { api, calls } = stubFetch(json(201, brief));
+
+      await api.contentBriefs.create({
+        projectId: "j57",
+        prompt: "best crm for small teams",
+        trackerId: "m42",
+        pageType: "category",
+        targetUrl: "https://example.com/crm",
+      });
+
+      expect(JSON.parse(calls[0].init.body as string)).toEqual({
+        projectId: "j57",
+        prompt: "best crm for small teams",
+        trackerId: "m42",
+        pageType: "category",
+        targetUrl: "https://example.com/crm",
+      });
+    });
+
+    it("keeps the recommendation and the page plan of a page-plan brief", async () => {
+      const pagePlanBrief = {
+        ...brief,
+        status: "ready",
+        kind: "page_plan",
+        recommendation: {
+          pageType: "category",
+          action: "expand",
+          targetUrl: "https://example.com/crm",
+          pageTopic: "CRM for small teams",
+          rationale: "AI answers cite category pages of shops for this prompt.",
+          fanoutQuestions: ["crm pricing"],
+        },
+        pagePlan: {
+          h1: null,
+          address: null,
+          metaTitle: "CRM for Small Teams | Example",
+          metaDescription: "Compare CRM plans for teams of 2 to 20.",
+          aboveList: "Pick a CRM by team size.",
+          sections: [
+            {
+              heading: "How to choose a CRM",
+              purpose: "Answer the selection question.",
+              contents: "Compare by team size.",
+              seoPhrases: ["crm for small teams"],
+              fanoutQuestions: ["which crm is cheapest"],
+              table: true,
+              facts: [{ text: "Free shipping over 200 PLN", url: "https://example.com/shipping" }],
+            },
+          ],
+          faq: ["Is there a free plan?"],
+          insertAfter: null,
+          keep: [],
+          skipped: [],
+        },
+        readyAt: "2026-09-28T09:25:02.000Z",
+      };
+      const { api } = stubFetch(json(200, pagePlanBrief));
+
+      await expect(api.contentBriefs.get("b1")).resolves.toEqual(pagePlanBrief);
     });
 
     it("reads one brief by id", async () => {

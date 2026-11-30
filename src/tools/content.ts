@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { paginationShape } from "../schemas/common.js";
 import {
+  CONTENT_PAGE_TYPES,
   ContentArticleSchema,
   ContentArticleSummarySchema,
   ContentBriefSchema,
@@ -16,18 +17,31 @@ export function registerContentTools(server: McpServer, { client }: ToolContext)
   server.registerTool(
     "create_content_brief",
     {
-      title: "Order a content brief for an article",
+      title: "Order a content brief for a prompt",
       description:
         "Starts content generation for the project: orders a brief — a title and an H2/H3 " +
-        "outline — for an article that targets one prompt. Call this when the user wants PromptEye to " +
+        "outline for an article, or a page plan — that targets one prompt. Call this when the user wants PromptEye to " +
         "generate content, write an article, or close a visibility gap on a prompt where the brand is " +
         "rarely or never named.\n\n" +
         CONTENT_GENERATION +
         "\n\nPass promptId when the article targets a prompt the project already tracks, so the brief " +
         "is linked to it and that prompt's visibility is what measures the article; a prompt that is not " +
-        "tracked can still get a brief, but nothing will measure its impact. Every call orders a new " +
-        "brief, so asking twice for the same prompt makes two. The brief comes back `processing`; read " +
-        "it with get_content_brief a little later.",
+        "tracked can still get a brief, but nothing will measure its impact. With promptId, on an account " +
+        "that has the content wizard, the brief goes through the wizard's steps: PromptEye chooses the page " +
+        "type, finds the client page and the action, reads the offer facts from the client pages, and writes " +
+        "a page plan for a category, service or brand page, or an article brief otherwise; the brief's prompt " +
+        "is then the tracked prompt's text. On an account without the content wizard, a call with promptId " +
+        "orders an ordinary article brief. pageType and targetUrl fix the page type and the page for this " +
+        "brief instead of letting PromptEye choose them; without them the brief follows the choice saved in " +
+        "the content wizard for the prompt. The brief never changes the wizard's choice or plan for the " +
+        "prompt. pageType and targetUrl need promptId — without it the call is refused — and sending either " +
+        "on an account without the content wizard is refused with not_available. On an account with the " +
+        "content wizard, while a brief of the same tracked prompt is still `processing`, a call without " +
+        "pageType and targetUrl, or with the same ones, returns that brief, and one with another pageType or " +
+        "targetUrl is refused with conflict (409); past 5 briefs per tracked prompt in 10 minutes or 50 per " +
+        "project a day the call is refused with rate_limited (429). Otherwise every call orders a new brief, " +
+        "so asking twice for the same prompt makes two. The " +
+        "brief comes back `processing`; read it with get_content_brief a little later.",
       annotations: WRITES,
       inputSchema: {
         ...projectIdShape,
@@ -42,13 +56,34 @@ export function registerContentTools(server: McpServer, { client }: ToolContext)
           .string()
           .min(1)
           .optional()
-          .describe("Id of the tracked prompt the article targets, as list_prompts reports it."),
+          .describe("Id of the tracked prompt the content targets, as list_prompts reports it."),
+        pageType: z
+          .enum(CONTENT_PAGE_TYPES)
+          .optional()
+          .describe(
+            "The kind of page to write for, instead of letting PromptEye choose it: a guide or comparison " +
+              "article, or a category, product, service or brand page. Needs promptId."
+          ),
+        targetUrl: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            "The full http(s) address of the client page the content goes to, instead of letting PromptEye " +
+              "find it. Needs promptId."
+          ),
       },
       outputSchema: ContentBriefSchema.shape,
     },
-    async ({ projectId, prompt, promptId }) =>
+    async ({ projectId, prompt, promptId, pageType, targetUrl }) =>
       handled(async () => {
-        const brief = await client.createContentBrief({ projectId, prompt, trackerId: promptId });
+        const brief = await client.createContentBrief({
+          projectId,
+          prompt,
+          trackerId: promptId,
+          pageType,
+          targetUrl,
+        });
         return ok(brief);
       })
   );
@@ -58,10 +93,16 @@ export function registerContentTools(server: McpServer, { client }: ToolContext)
     {
       title: "Read one content brief",
       description:
-        "One content brief in full: the article's title, its H2/H3 outline with the notes and FAQ " +
+        "One content brief in full: for an article, its title, its H2/H3 outline with the notes and FAQ " +
         "questions for each section, the fan-out phrases it covers, and the phrases that deserve an " +
-        "article of their own. Call this after create_content_brief until `status` is `ready` or " +
-        "`error`; everything but the prompt is empty while it is `processing`.\n\n" +
+        "article of their own; for a page, its page plan. Call this after create_content_brief until `status` is `ready` or " +
+        "`error`; the title, outline and pagePlan stay empty while it is `processing`, though `kind` and " +
+        "`recommendation` may already be set. Read `kind` to tell what the brief is: it is set on every ready " +
+        "brief and says which fields carry it: `article` — the title and outline — or `page_plan`, whose " +
+        "`pagePlan` holds the meta title and description, the sections with their facts from the client " +
+        "pages, and the FAQ; `title` is null for a page plan. For a brief ordered with promptId, " +
+        "`recommendation` holds what PromptEye chose — the page type, action, client page and rationale — " +
+        "and the questions AI assistants asked around the prompt (`fanoutQuestions`).\n\n" +
         CONTENT_GENERATION,
       annotations: READ_ONLY,
       inputSchema: {
@@ -84,7 +125,8 @@ export function registerContentTools(server: McpServer, { client }: ToolContext)
         "Has PromptEye write the article for a content brief: the brief's title and H2/H3 outline, filled " +
         "in with the project's brand description and knowledge base, in the language of the project's " +
         "market. Call this when the user wants the article itself written, once get_content_brief reports " +
-        "the brief `ready`; a brief that is still `processing` or failed is refused. Before calling it, " +
+        "the brief `ready`; a brief that is still `processing` or failed is refused. It works only for a " +
+        "brief of kind `article`: a page plan (kind `page_plan`) is refused with a conflict. Before calling it, " +
         "show the user the brief from get_content_brief — its title and H2/H3 outline — and wait for their " +
         "explicit yes; a request to write an article is not that yes, since the outline decides what gets " +
         "written and the article uses the plan's allowance.\n\n" +

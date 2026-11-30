@@ -47,7 +47,6 @@ import type {
   NewPrompt,
   Product,
   ProductIssue,
-  ProductIssueType,
   ProductOffer,
   ProductRating,
   ProductShelf,

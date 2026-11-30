@@ -157,11 +157,20 @@ prompt's visibility and citations move.
 
 `create_content_brief` starts it for a project. It orders a brief — a title and an H2/H3
 outline — for an article that targets one prompt; passing `promptId` links the brief to a tracked
-prompt, which is what later measures the article. The brief comes back `processing`, and
-`get_content_brief` reads it until it is `ready`: the outline, the fan-out phrases it covers and the
-phrases that deserve an article of their own.
+prompt, which is what later measures the article. With `promptId`, on an account that has the
+content wizard, PromptEye chooses the page type, the client page and the action and returns either a
+page plan (category, service and brand pages) or an article brief; without the content wizard,
+`promptId` orders an ordinary article brief. `pageType` and `targetUrl` override those choices and need
+`promptId` (an account without the content wizard refuses them with `not_available`); without them the
+brief follows the choice saved in the content wizard for the prompt. The brief never changes the
+wizard's choice or plan. For briefs through the wizard, while a brief of the same prompt is still
+processing, the same options return it and other ones are refused with `conflict`, and past 5 briefs per
+prompt in 10 minutes or 50 per project a day the call is `rate_limited`; every other call orders a new
+brief. The brief comes back `processing`,
+and `get_content_brief` reads it until it is `ready`: `kind` (set on every ready brief), the `recommendation` and the `pagePlan`,
+or the outline, the fan-out phrases it covers and the phrases that deserve an article of their own.
 
-`create_article` writes the article from a `ready` brief. It comes back `processing` and takes a few
+`create_article` writes the article from a `ready` brief of kind `article`. It comes back `processing` and takes a few
 minutes; `get_article` reads the Markdown text until the status is no longer `processing`, and
 `list_articles` lists a project's articles without their text. Once the user has published it,
 `save_article` stores text written outside PromptEye (for example by the user's own assistant) as the

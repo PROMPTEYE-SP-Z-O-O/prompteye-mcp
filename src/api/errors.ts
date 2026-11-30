@@ -14,6 +14,15 @@ export const API_ERROR_MESSAGES: Record<string, string> = {
   internal_error: "PromptEye failed on its side. Retrying a moment later is safe.",
 };
 
+/** Codes whose API message names the exact limit hit, so it wins over the generic text above. */
+const SPECIFIC_API_MESSAGE_CODES = new Set(["rate_limited"]);
+
+function messageFor(code: string | undefined, apiMessage: string | undefined, status: number): string {
+  const generic = code ? API_ERROR_MESSAGES[code] : undefined;
+  const preferred = code && SPECIFIC_API_MESSAGE_CODES.has(code) ? apiMessage ?? generic : generic ?? apiMessage;
+  return preferred ?? `The PromptEye API responded with HTTP ${status}.`;
+}
+
 export type ApiErrorDetail = { field: string; message: string };
 
 type ErrorBody = { error?: string | { code?: string; message?: string; details?: ApiErrorDetail[] } };
@@ -31,9 +40,7 @@ export class PromptEyeApiError extends Error {
     const envelope = typeof error === "object" ? error : undefined;
     const code = (typeof error === "string" ? error : envelope?.code)?.toLowerCase();
 
-    super(
-      (code && API_ERROR_MESSAGES[code]) ?? envelope?.message ?? `The PromptEye API responded with HTTP ${status}.`
-    );
+    super(messageFor(code, envelope?.message, status));
     this.name = "PromptEyeApiError";
     this.status = status;
     this.body = body;
