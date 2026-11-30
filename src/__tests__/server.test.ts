@@ -377,7 +377,7 @@ describe("output schema descriptions", () => {
     ["get_report", ["score"], "null = the report is not ready yet"],
     ["get_content_brief", ["outline"], "null until ready"],
     ["get_content_brief", ["kind"], "page_plan"],
-    ["get_content_brief", ["recommendation"], "null = brief requested without promptId"],
+    ["get_content_brief", ["recommendation"], "the account has no content wizard"],
     ["get_content_brief", ["pagePlan"], "set only when kind is page_plan"],
     ["get_sitemap", ["sitemap"], "null = no sitemap is connected"],
     ["list_workspaces", ["data", "[]", "role"], "VIEWER reads only"],

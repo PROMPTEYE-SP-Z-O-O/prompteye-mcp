@@ -990,7 +990,12 @@ export const ContentBriefSchema = z.object({
       "article (the title and outline fields) or page_plan (see pagePlan). A brief of a tracked prompt is a page_plan for category, service and brand pages and an article otherwise. Set on every ready brief; null while the page type is being chosen."
     ),
   recommendation: ContentBriefRecommendationSchema.nullable().describe(
-    "The page type, action and page chosen for the tracked prompt. null = brief requested without promptId, on an account without the content wizard (kind is then article), or the page type is not chosen yet; read kind rather than waiting for this."
+    "The page type, action and page chosen for the tracked prompt. null when any of these holds: " +
+      "(1) the brief was requested without promptId; " +
+      "(2) the account has no content wizard (kind is then article); " +
+      "(3) the wizard run produced no recommendation; " +
+      "(4) the page type is not chosen yet. " +
+      "Read kind to tell what the brief is rather than waiting for this."
   ),
   pagePlan: ContentPagePlanSchema.nullable().describe("The plan of the page text; set only when kind is page_plan and the brief is ready."),
   requestedAt: timestamp("When the brief was requested"),

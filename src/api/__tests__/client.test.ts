@@ -70,7 +70,7 @@ describe("PromptEyeApi", () => {
     await expect(api.account.get()).rejects.toBeInstanceOf(ZodError);
   });
 
-  it("throws the error body with a human message", async () => {
+  it("throws the error body with the API's own message", async () => {
     const body = { error: { code: "not_found", message: "No project with this identifier exists." } };
     const { api } = stubFetch(json(404, body));
 
@@ -81,8 +81,28 @@ describe("PromptEyeApi", () => {
       status: 404,
       code: "not_found",
       body,
+      message: "No project with this identifier exists.",
+    });
+  });
+
+  it("falls back to the generic text when the API's message is blank", async () => {
+    const { api } = stubFetch(json(404, { error: { code: "not_found", message: "  " } }));
+
+    await expect(api.projects.get("missing")).rejects.toMatchObject({
       message: "The resource does not exist, or the API key does not reach it.",
     });
+  });
+
+  it.each([
+    ["internal_error", "The request could not be completed.", "Retrying a moment later is safe."],
+    ["project_metrics_rebuilding", "Metrics are rebuilding.", "Tell the user the metrics are rebuilding"],
+  ])("keeps the guidance for %s after the API's own message", async (code, message, guidance) => {
+    const { api } = stubFetch(json(code === "internal_error" ? 500 : 409, { error: { code, message } }));
+
+    const error = (await api.account.get().catch((e: unknown) => e)) as Error;
+
+    expect(error.message.startsWith(message)).toBe(true);
+    expect(error.message).toContain(guidance);
   });
 
   it("reads a bare error code", async () => {
