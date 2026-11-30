@@ -148,6 +148,73 @@ describe("update_project scanFrequency", () => {
   });
 });
 
+describe("update_project paused", () => {
+  it("passes paused to the API and answers the paused project with no next scan", async () => {
+    const updates: unknown[] = [];
+    const updateProject = fakeClient.updateProject;
+    fakeClient.updateProject = (async (projectId: string, body: unknown) => {
+      updates.push({ projectId, body });
+      return { ...PROJECT, paused: true, nextScanAt: null };
+    }) as PromptEyeClient["updateProject"];
+    const client = await connectedClient();
+    const result = await client.callTool({
+      name: "update_project",
+      arguments: { projectId: PROJECT.id, paused: true },
+    });
+    fakeClient.updateProject = updateProject;
+
+    expect(result.isError).toBeFalsy();
+    expect(updates).toEqual([{ projectId: PROJECT.id, body: { paused: true } }]);
+    expect(result.structuredContent).toEqual({ ...PROJECT_OUTPUT, paused: true, nextScanAt: null });
+  });
+
+  it("passes paused false to the API to resume the project", async () => {
+    const updates: unknown[] = [];
+    const updateProject = fakeClient.updateProject;
+    fakeClient.updateProject = (async (projectId: string, body: unknown) => {
+      updates.push({ projectId, body });
+      return { ...PROJECT, paused: false, nextScanAt: "2026-12-01T00:00:00.000Z" };
+    }) as PromptEyeClient["updateProject"];
+    const client = await connectedClient();
+    const result = await client.callTool({
+      name: "update_project",
+      arguments: { projectId: PROJECT.id, paused: false },
+    });
+    fakeClient.updateProject = updateProject;
+
+    expect(result.isError).toBeFalsy();
+    expect(updates).toEqual([{ projectId: PROJECT.id, body: { paused: false } }]);
+    expect(result.structuredContent).toEqual({
+      ...PROJECT_OUTPUT,
+      paused: false,
+      nextScanAt: "2026-12-01T00:00:00.000Z",
+    });
+  });
+
+  it("list_projects answers a paused project with a null next scan", async () => {
+    const paused = { ...PROJECT, paused: true, nextScanAt: null };
+    const listProjects = fakeClient.listProjects;
+    fakeClient.listProjects = async () => ({ data: [paused] });
+    const client = await connectedClient();
+    const result = await client.callTool({ name: "list_projects", arguments: {} });
+    fakeClient.listProjects = listProjects;
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({ data: [{ ...PROJECT_OUTPUT, paused: true, nextScanAt: null }] });
+  });
+
+  it("warns in the tool and the field that pausing stops data collection", async () => {
+    const client = await connectedClient();
+    const { tools } = await client.listTools();
+    const tool = tools.find((candidate) => candidate.name === "update_project");
+    const field = tool?.inputSchema.properties?.paused as { type?: string; description?: string } | undefined;
+
+    expect(tool?.description).toContain("STOPS DATA COLLECTION");
+    expect(field?.type).toBe("boolean");
+    expect(field?.description).toContain("STOPS COLLECTING DATA");
+  });
+});
+
 describe("set_project_public_link", () => {
   beforeEach(() => {
     publicLinkCalls.length = 0;

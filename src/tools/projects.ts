@@ -36,7 +36,8 @@ export function registerProjectTools(server: McpServer, { client }: ToolContext)
         "based only on similar brand names. When unsure which one the user means, ask using the labels " +
         "and domains shown, and use the id of the confirmed one. Each row also carries how often that " +
         "project is asked (scanFrequency) and when its next run starts (nextScanAt); a project asked " +
-        "weekly has no new answers between its runs.",
+        "weekly has no new answers between its runs. A paused project (paused: true) is not asked at all and " +
+        "has a null nextScanAt.",
       annotations: READ_ONLY,
       inputSchema: {
         workspaceId: z
@@ -148,13 +149,17 @@ export function registerProjectTools(server: McpServer, { client }: ToolContext)
       description:
         "Correct what the project tracks: change the display name, grouping label, primary domain, " +
         "alternative brand spellings, and alternative domains, or set how often its prompts are asked " +
-        "(scanFrequency).\n\n" +
+        "(scanFrequency), or pause or resume its data collection (paused).\n\n" +
         "Note: alternativeBrandNames and alternativeDomains are replaced as a whole rather than appended to, " +
         "so pass the complete list. Neither the brand name nor the market country can be changed here because " +
         "historical measurements depend on them (a different brand/market is a separate project).\n\n" +
         "Before changing alternativeBrandNames, warn the user that historical visibility metrics will be rebuilt. " +
         "The rebuild may take up to an hour. During that time, aggregated reads such as list_competitors and " +
         "list_prompt_groups may be temporarily unavailable.\n\n" +
+        "WARNING — paused: true STOPS DATA COLLECTION for the whole project: none of its prompts are asked " +
+        "again (no scheduled runs, and newly added prompts are not measured) until paused: false resumes. " +
+        "Before pausing, confirm with the user that they want to stop collecting data. Existing results stay; " +
+        "prompts still count toward the plan limit.\n\n" +
         EXCLUSIONS_POINTER,
       annotations: DESTRUCTIVE_WRITES,
       inputSchema: {
@@ -184,6 +189,15 @@ export function registerProjectTools(server: McpServer, { client }: ToolContext)
               "control may change it: any other account gets an error saying it is not available, and nothing in " +
               "the call is changed. A new frequency does not rebuild historical metrics. Leave it out unless the " +
               "user asked to change how often the project is scanned."
+          ),
+        paused: z
+          .boolean()
+          .optional()
+          .describe(
+            "Pause (true) or resume (false) the project. true STOPS COLLECTING DATA for the whole project: none of " +
+              "its prompts are asked again, on schedule or when newly added, and its nextScanAt becomes null, until " +
+              "false resumes it. Existing results stay and prompts still count toward the plan limit. Only set it " +
+              "when the user explicitly asks to pause or resume; confirm with the user before pausing."
           ),
       },
       outputSchema: ProjectOutputSchema.shape,
