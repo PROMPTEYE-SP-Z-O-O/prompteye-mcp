@@ -37,6 +37,9 @@ const PROCESSING_BRIEF: ContentBrief = {
   separateArticles: null,
   outline: null,
   sourceTextMatchPercentage: null,
+  kind: null,
+  recommendation: null,
+  pagePlan: null,
   requestedAt: "2026-09-28T09:24:11.000Z",
   readyAt: null,
 };
@@ -85,6 +88,43 @@ const READY_BRIEF: ContentBrief = {
       originalHasDirectAnswer: null,
     },
   ],
+  readyAt: "2026-09-28T09:25:02.000Z",
+};
+
+const PAGE_PLAN_BRIEF: ContentBrief = {
+  ...PROCESSING_BRIEF,
+  status: "ready",
+  kind: "page_plan",
+  recommendation: {
+    pageType: "category",
+    action: "expand",
+    targetUrl: "https://acme.example/crm",
+    pageTopic: "CRM for small teams",
+    rationale: "AI answers cite category pages of shops for this prompt.",
+    fanoutQuestions: ["crm pricing"],
+  },
+  pagePlan: {
+    h1: null,
+    address: null,
+    metaTitle: "CRM for Small Teams | Acme",
+    metaDescription: "Compare CRM plans for teams of 2 to 20.",
+    aboveList: "Pick a CRM by team size.",
+    sections: [
+      {
+        heading: "How to choose a CRM",
+        purpose: "Answer the selection question.",
+        contents: "Compare by team size.",
+        seoPhrases: ["crm for small teams"],
+        fanoutQuestions: ["which crm is cheapest"],
+        table: false,
+        facts: [{ text: "Free onboarding for teams under 5", url: "https://acme.example/onboarding" }],
+      },
+    ],
+    faq: ["Is there a free plan?"],
+    insertAfter: null,
+    keep: ["Product list"],
+    skipped: [],
+  },
   readyAt: "2026-09-28T09:25:02.000Z",
 };
 
@@ -204,6 +244,59 @@ describe("content generation", () => {
     expect(result.content).toEqual([{ type: "text", text: JSON.stringify(PROCESSING_BRIEF) }]);
   });
 
+  it("passes the page type, client page chosen for a tracked prompt", async () => {
+    const { mcp, created } = await connect(READY_BRIEF);
+
+    await mcp.callTool({
+      name: "create_content_brief",
+      arguments: {
+        projectId: PROJECT.id,
+        prompt: "best crm for small teams",
+        promptId: "p1",
+        pageType: "category",
+        targetUrl: "https://acme.example/crm",
+      },
+    });
+
+    expect(created).toEqual([
+      {
+        projectId: PROJECT.id,
+        prompt: "best crm for small teams",
+        trackerId: "p1",
+        pageType: "category",
+        targetUrl: "https://acme.example/crm",
+      },
+    ]);
+  });
+
+  it("refuses a page type the API does not know", async () => {
+    const { mcp, created } = await connect(READY_BRIEF);
+
+    const result = await mcp.callTool({
+      name: "create_content_brief",
+      arguments: { projectId: PROJECT.id, prompt: "best crm for small teams", promptId: "p1", pageType: "landing" },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(created).toEqual([]);
+  });
+
+  it("tells the host what a tracked prompt turns the brief into and what create_article accepts", async () => {
+    const { mcp } = await connect(READY_BRIEF);
+
+    const { tools } = await mcp.listTools();
+    const described = (name: string) => tools.find((tool) => tool.name === name)?.description ?? "";
+
+    expect(described("create_content_brief")).toMatch(/page plan/);
+    expect(described("create_content_brief")).toMatch(/pageType and targetUrl need promptId/);
+    expect(described("create_content_brief")).toMatch(/conflict \(409\)/);
+    expect(described("create_content_brief")).toMatch(/rate_limited \(429\)/);
+    expect(described("create_content_brief")).not.toMatch(/knowledgeDocumentIds/);
+    expect(described("get_content_brief")).toMatch(/recommendation/);
+    expect(described("get_content_brief")).toMatch(/pagePlan/);
+    expect(described("create_article")).toMatch(/kind `article`/);
+  });
+
   it("orders the brief for the given project", async () => {
     const { mcp, created } = await connect(READY_BRIEF);
 
@@ -218,6 +311,7 @@ describe("content generation", () => {
   it.each([
     ["still being written", PROCESSING_BRIEF],
     ["ready", READY_BRIEF],
+    ["a ready page plan", PAGE_PLAN_BRIEF],
     ["failed", { ...PROCESSING_BRIEF, status: "error", error: "The fan-out timed out." }],
   ])("reads a brief that is %s as the API returns it", async (_state, brief) => {
     const { mcp } = await connect(brief);
