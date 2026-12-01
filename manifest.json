@@ -112,7 +112,7 @@
     { "name": "publish_article", "description": "Marks an article as published at its live URL" },
     { "name": "request_indexing", "description": "Sends a published article's live URL for indexing" },
     { "name": "generate_article_schema", "description": "schema.org JSON-LD (FAQPage, Article) for an article" },
-    { "name": "update_project", "description": "Correct what a project tracks" },
+    { "name": "update_project", "description": "Correct what a project tracks, or pause and resume its data collection" },
     { "name": "set_project_public_link", "description": "Share a project under a public link, or take the link down" },
     { "name": "update_knowledge_base", "description": "Describe the brand better in the knowledge base" },
     { "name": "update_prompt", "description": "Pause, resume, file or re-prioritise a prompt" },

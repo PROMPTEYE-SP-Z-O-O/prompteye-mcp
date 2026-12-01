@@ -129,12 +129,21 @@ export const ProjectSchema = z.object({
         "project has no new answers between its runs, so missing days are expected, not a fault. It is set in the " +
         "app or with update_project, on accounts with scan-frequency control."
     ),
+  paused: z
+    .boolean()
+    .optional()
+    .describe(
+      "true = data collection for the whole project is stopped: none of its prompts are asked, on schedule or when added, " +
+        "until it is resumed with update_project. Existing results stay and prompts still count toward the plan limit."
+    ),
   nextScanAt: z
     .string()
+    .nullable()
     .optional()
     .describe(
       "When this project's next scheduled run starts, ISO 8601 in UTC; its answers land over the hours after it. The run " +
-        "asks the project's active prompts and only while the workspace's plan is active."
+        "asks the project's active prompts and only while the workspace's plan is active. null = no run is scheduled " +
+        "because the project is paused."
     ),
 });
 
@@ -1098,6 +1107,7 @@ export const UpdateProjectRequestSchema = z.object({
   alternativeBrandNames: z.array(z.string().min(1).max(120)).max(20).optional(),
   alternativeDomains: z.array(z.string().min(3).max(253)).max(20).optional(),
   scanFrequency: z.enum(SCAN_FREQUENCY_VALUES).optional(),
+  paused: z.boolean().optional(),
 });
 
 export const BUSINESS_PRIORITY_VALUES = [
