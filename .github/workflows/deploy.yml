@@ -2,23 +2,29 @@ name: Deploy (Cloud Run)
 
 on:
   push:
-    branches: [main]
+    branches: [main, research]
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy to
+        type: choice
+        options: [prod, research]
+        default: prod
 
 permissions:
   contents: read
   id-token: write
 
 env:
-  ENVIRONMENT: prod
-  SUFFIX: PROD
-  PROJECT_ID: prompteye
+  ENVIRONMENT: ${{ (inputs.environment || github.ref_name) == 'research' && 'research' || 'prod' }}
+  SUFFIX: ${{ (inputs.environment || github.ref_name) == 'research' && 'RESEARCH' || 'PROD' }}
+  PROJECT_ID: ${{ (inputs.environment || github.ref_name) == 'research' && 'prompteye-research' || 'prompteye' }}
   REGION: europe-central2
   SERVICE: mcp
   REPOSITORY: mcp
 
 concurrency:
-  group: mcp-deploy-prod
+  group: mcp-deploy-${{ (inputs.environment || github.ref_name) == 'research' && 'research' || 'prod' }}
   cancel-in-progress: false
 
 jobs:
