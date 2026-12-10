@@ -537,6 +537,9 @@ export const CitedPagePageSchema = pageOf(CitedPageSchema);
 
 export const ANSWER_BRAND_PRESENCE = ["named", "missing"] as const;
 
+/** What an answer reports; the `brand` filter takes only ANSWER_BRAND_PRESENCE. */
+export const ANSWER_BRAND = [...ANSWER_BRAND_PRESENCE, "not_counted"] as const;
+
 export const AnswerSourceSchema = z.object({
   url: z.string().describe("Address the assistant cited."),
   domain: z.string().describe("Host of that address, without `www.`."),
@@ -552,7 +555,12 @@ export const AnswerSchema = z.object({
   promptId: z.string().describe("Prompt that was asked."),
   prompt: z.string().describe("Text of that prompt."),
   model: z.string().describe("The assistant that gave this answer."),
-  brand: z.enum(ANSWER_BRAND_PRESENCE).describe("named = the brand was named in this answer, missing = it was not."),
+  brand: z
+    .enum(ANSWER_BRAND)
+    .describe(
+      "named = the brand was named in this answer, missing = it was not, " +
+        "not_counted = the answer arrived empty or unreadable and is left out of every percentage."
+    ),
   position: z
     .number()
     .int()

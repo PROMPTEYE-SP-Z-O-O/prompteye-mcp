@@ -1018,6 +1018,13 @@ describe("PromptEyeApi", () => {
 
       await expect(api.answers.list("p1")).resolves.toEqual({ data: [missing], nextCursor: null });
     });
+
+    it("reads an answer left out of the percentages", async () => {
+      const notCounted = { ...answer, brand: "not_counted", position: null, text: "", sources: [] };
+      const { api } = stubFetch(json(200, { data: [notCounted], nextCursor: null }));
+
+      await expect(api.answers.list("p1")).resolves.toEqual({ data: [notCounted], nextCursor: null });
+    });
   });
 
   describe("prompt scope", () => {
