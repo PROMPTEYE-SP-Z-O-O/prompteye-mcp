@@ -70,6 +70,7 @@ const COMPETITORS = {
   nextCursor: null,
 };
 
+const AI_SEARCH_SUMMARY = { clicks: 0, impressions: 0, ctr: 0, timeline: [] };
 const SEARCH_SUMMARY = { clicks: 0, impressions: 0, ctr: 0, position: 0, timeline: [] };
 
 const NO_SITEMAP = { sitemap: null, data: [], nextCursor: null };
@@ -109,6 +110,7 @@ const fakeClient = {
   listPrompts: async () => PROMPTS,
   listCompetitors: async () => COMPETITORS,
   getSearchSummary: async () => SEARCH_SUMMARY,
+  getAiSearchSummary: async () => AI_SEARCH_SUMMARY,
   getSitemap: async () => NO_SITEMAP,
   getCrawlHealth: async () => CRAWL_HEALTH,
   generatePromptSuggestions: async (projectId: string, groupId: string) => {
@@ -328,6 +330,7 @@ describe("tool results", () => {
     ["get_account", {}, ACCOUNT],
     ["list_prompts", { projectId: PROJECT.id }, { ...PROMPTS, projectName: PROJECT.name, brand: PROJECT.brand }],
     ["list_competitors", { projectId: PROJECT.id }, { ...COMPETITORS, projectName: PROJECT.name, brand: PROJECT.brand, model: null }],
+    ["get_google_ai_search", { projectId: PROJECT.id }, AI_SEARCH_SUMMARY],
     ["get_search_performance", { projectId: PROJECT.id }, { by: null, summary: SEARCH_SUMMARY, data: null, nextCursor: null }],
     ["get_sitemap", { projectId: PROJECT.id }, NO_SITEMAP],
     ["list_workspaces", {}, WORKSPACES],

@@ -2,6 +2,7 @@ import type { HttpClient, RequestOptions } from "./http.js";
 import {
   AcceptedPromptSuggestionSchema,
   AccountSchema,
+  AiSearchSummarySchema,
   AnalyticsPagePageSchema,
   AnalyticsSourcePageSchema,
   AnalyticsSummarySchema,
@@ -64,6 +65,7 @@ import {
   type AcceptPromptSuggestionInput,
   type AcceptedPromptSuggestion,
   type Account,
+  type AiSearchSummary,
   type Answer,
   type AnalyticsPage,
   type AnalyticsSource,
@@ -695,6 +697,11 @@ export class GoogleResource {
   /** `GET /v1/projects/{projectId}/traffic/google/search` — the period's totals and its daily timeline. */
   search(projectId: string, params: DateRange = {}, options?: RequestOptions): Promise<SearchSummary> {
     return this.http.get(this.path(projectId, "/search"), SearchSummarySchema, { ...options, query: params });
+  }
+
+  /** `GET /v1/projects/{projectId}/traffic/google/search/ai` — the AI Overviews and AI Mode slice of the period's totals. */
+  aiSearch(projectId: string, params: DateRange = {}, options?: RequestOptions): Promise<AiSearchSummary> {
+    return this.http.get(this.path(projectId, "/search/ai"), AiSearchSummarySchema, { ...options, query: params });
   }
 
   /** `GET /v1/projects/{projectId}/traffic/google/search/queries` — the phrases of the period, most clicked first. */

@@ -72,6 +72,13 @@ const LIVE_SEARCH = {
   timeline: [{ date: "2026-09-19", clicks: 11, impressions: 290 }],
 };
 
+const LIVE_AI_SEARCH = {
+  clicks: 12,
+  impressions: 640,
+  ctr: 0.0188,
+  timeline: [{ date: "2026-09-19", clicks: 1, impressions: 30 }],
+};
+
 const LIVE_SEARCH_QUERY = {
   query: "best crm for agencies",
   clicks: 42,
@@ -117,6 +124,7 @@ function googleBody(pathname: string): unknown {
   return {
     status: LIVE_GOOGLE_STATUS,
     search: LIVE_SEARCH,
+    "search/ai": LIVE_AI_SEARCH,
     "search/queries": { data: [LIVE_SEARCH_QUERY], nextCursor: null },
     "search/pages": { data: [LIVE_SEARCH_PAGE], nextCursor: null },
     analytics: LIVE_ANALYTICS,
@@ -369,6 +377,7 @@ describe("createLiveClient", () => {
 
     await expect(client.getGoogleStatus(LIVE_PROJECT.id)).resolves.toEqual(LIVE_GOOGLE_STATUS);
     await expect(client.getSearchSummary(LIVE_PROJECT.id, RANGE)).resolves.toEqual(LIVE_SEARCH);
+    await expect(client.getAiSearchSummary(LIVE_PROJECT.id, RANGE)).resolves.toEqual(LIVE_AI_SEARCH);
     await expect(
       client.getAiTrafficSummary(LIVE_PROJECT.id, { ...RANGE, assistant: "openai" })
     ).resolves.toEqual(LIVE_ANALYTICS);
@@ -376,6 +385,7 @@ describe("createLiveClient", () => {
     expect(calls.map((call) => call.path)).toEqual([
       `/v1/projects/${LIVE_PROJECT.id}/traffic/google/status`,
       `/v1/projects/${LIVE_PROJECT.id}/traffic/google/search?startDate=2026-08-16&endDate=2026-09-15`,
+      `/v1/projects/${LIVE_PROJECT.id}/traffic/google/search/ai?startDate=2026-08-16&endDate=2026-09-15`,
       `/v1/projects/${LIVE_PROJECT.id}/traffic/google/analytics?startDate=2026-08-16&endDate=2026-09-15&assistant=openai`,
     ]);
   });

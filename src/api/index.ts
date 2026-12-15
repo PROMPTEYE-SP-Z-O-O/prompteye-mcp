@@ -52,6 +52,7 @@ export type {
 export {
   AcceptedPromptSuggestionSchema,
   AccountSchema,
+  AiSearchSummarySchema,
   AnalyticsPageSchema,
   AnalyticsSourceSchema,
   AnalyticsSummarySchema,
@@ -132,6 +133,7 @@ export {
   type AcceptPromptSuggestionInput,
   type AcceptedPromptSuggestion,
   type Account,
+  type AiSearchSummary,
   type AnalyticsPage,
   type AnalyticsSource,
   type AnalyticsSummary,

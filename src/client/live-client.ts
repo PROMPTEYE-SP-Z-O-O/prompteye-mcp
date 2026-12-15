@@ -59,6 +59,7 @@ export function createLiveClient(api: PromptEyeApi): PromptEyeClient {
     ungroupCompetitors: (projectId, groupId) => api.competitors.ungroup(projectId, groupId),
     getGoogleStatus: (projectId) => api.google.status(projectId),
     getSearchSummary: (projectId, query) => api.google.search(projectId, query),
+    getAiSearchSummary: (projectId, query) => api.google.aiSearch(projectId, query),
     listSearchQueries: (projectId, query) => api.google.searchQueries(projectId, query),
     listSearchPages: (projectId, query) => api.google.searchPages(projectId, query),
     getAiTrafficSummary: (projectId, query) => api.google.analytics(projectId, query),

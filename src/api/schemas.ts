@@ -1355,6 +1355,8 @@ export const SearchSummarySchema = z.object({
   timeline: z.array(SearchTimelinePointSchema).describe("Clicks and impressions for each day of the period, oldest first."),
 });
 
+export const AiSearchSummarySchema = SearchSummarySchema.omit({ position: true });
+
 export const SearchQuerySchema = z.object({ query: z.string(), ...searchFigures });
 export const SearchPageSchema = z.object({ page: z.string(), ...searchFigures });
 
@@ -1395,6 +1397,7 @@ export type AnalyticsStatus = z.infer<typeof AnalyticsStatusSchema>;
 export type GoogleStatus = z.infer<typeof GoogleStatusSchema>;
 export type SearchTimelinePoint = z.infer<typeof SearchTimelinePointSchema>;
 export type SearchSummary = z.infer<typeof SearchSummarySchema>;
+export type AiSearchSummary = z.infer<typeof AiSearchSummarySchema>;
 export type SearchQuery = z.infer<typeof SearchQuerySchema>;
 export type SearchPage = z.infer<typeof SearchPageSchema>;
 export type AnalyticsSummary = z.infer<typeof AnalyticsSummarySchema>;

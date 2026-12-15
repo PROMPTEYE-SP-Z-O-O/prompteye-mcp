@@ -10,6 +10,7 @@ import {
   SearchPageSchema,
   SearchQuerySchema,
   SearchSummarySchema,
+  AiSearchSummarySchema,
 } from "../schemas/prompteye.js";
 import { GOOGLE_BINDING, GOOGLE_DATA, INTEGRATION_STATE } from "./glossary.js";
 import { READ_ONLY, handled, ok, type ToolContext } from "./result.js";
@@ -113,6 +114,29 @@ export function registerGoogleTools(server: McpServer, { client }: ToolContext):
             : await client.listSearchPages(projectId, { ...range, limit });
 
         return ok({ by, summary: null, ...page });
+      })
+  );
+
+  server.registerTool(
+    "get_google_ai_search",
+    {
+      title: "Read how the site does in Google's AI search",
+      description:
+        "Clicks, impressions and click-through rate the project's site earned in Google's AI " +
+        "Overviews and AI Mode, with the daily timeline behind them. This is the AI slice of the " +
+        "totals get_search_performance reports; this tool returns no position, queries or pages. " +
+        "ctr is a rate from 0 to 1, not a percentage.\n\n" +
+        GOOGLE_DATA +
+        "\n\n" +
+        INTEGRATION_STATE,
+      annotations: READ_ONLY,
+      inputSchema: { ...projectIdShape, ...dateRangeShape },
+      outputSchema: AiSearchSummarySchema.shape,
+    },
+    async ({ projectId, ...range }) =>
+      handled(async () => {
+        const summary = await client.getAiSearchSummary(projectId, range);
+        return ok(summary);
       })
   );
 
