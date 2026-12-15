@@ -875,6 +875,18 @@ describe("PromptEyeApi", () => {
       );
     });
 
+    it("sends the period to the AI search summary", async () => {
+      const summary = { clicks: 0, impressions: 0, ctr: 0, timeline: [] };
+      const { api, calls } = stubFetch(json(200, summary));
+
+      await expect(
+        api.google.aiSearch("p1", { startDate: "2026-08-16", endDate: "2026-09-15" })
+      ).resolves.toEqual(summary);
+      expect(calls[0].url).toBe(
+        `${BASE_URL}/v1/projects/p1/traffic/google/search/ai?startDate=2026-08-16&endDate=2026-09-15`
+      );
+    });
+
     it("narrows the AI sessions to one assistant", async () => {
       const { api, calls } = stubFetch(json(200, { data: [], nextCursor: null }));
 

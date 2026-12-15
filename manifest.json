@@ -124,6 +124,7 @@
     { "name": "get_integrations_status", "description": "Whether Search Console, Analytics, the bot tracker and the sitemap are connected" },
     { "name": "get_google_status", "description": "Whether Search Console and Analytics are bound to the project" },
     { "name": "get_search_performance", "description": "Clicks, impressions and position in ordinary Google results" },
+    { "name": "get_google_ai_search", "description": "Clicks and impressions from Google AI Overviews and AI Mode" },
     { "name": "get_ai_traffic", "description": "Sessions Google Analytics attributes to AI assistants" },
     { "name": "list_bot_visits", "description": "The requests AI and search bots made to the site" },
     { "name": "count_bot_visits", "description": "Those requests counted by bot, path, status, day or category" },
