@@ -11,6 +11,7 @@ import type {
   AcceptPromptSuggestionInput,
   AcceptedPromptSuggestion,
   Account,
+  AiSearchSummary,
   AnalyticsPage,
   AnalyticsSource,
   Answer,
@@ -219,6 +220,7 @@ export interface PromptEyeClient {
    */
   getGoogleStatus(projectId: string): Promise<GoogleStatus>;
   getSearchSummary(projectId: string, query: DateRange): Promise<SearchSummary>;
+  getAiSearchSummary(projectId: string, query: DateRange): Promise<AiSearchSummary>;
   listSearchQueries(projectId: string, query: SearchRankingQuery): Promise<Page<SearchQuery>>;
   listSearchPages(projectId: string, query: SearchRankingQuery): Promise<Page<SearchPage>>;
   getAiTrafficSummary(projectId: string, query: AiTrafficQuery): Promise<AnalyticsSummary>;

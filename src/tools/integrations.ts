@@ -11,7 +11,7 @@ export function registerIntegrationTools(server: McpServer, { client }: ToolCont
       description:
         "Whether Search Console, Google Analytics, the bot tracker and the sitemap are connected to the " +
         "project, in one call. Call it before reporting a zero or an empty list from " +
-        "get_search_performance, get_ai_traffic, list_bot_visits, count_bot_visits or list_crawls: a " +
+        "get_search_performance, get_google_ai_search, get_ai_traffic, list_bot_visits, count_bot_visits or list_crawls: a " +
         "project with nothing connected answers those with zeros and empty lists, which reads exactly " +
         "like a site nobody visits.\n\n" +
         "`connected: false` means the integration is missing, never that the site had no traffic. " +

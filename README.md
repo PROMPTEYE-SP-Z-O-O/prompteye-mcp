@@ -86,6 +86,7 @@ Every one of these calls the PromptEye API.
 | `get_integrations_status` | `GET /v1/projects/{projectId}/integrations/status` |
 | `get_google_status` | `GET /v1/projects/{projectId}/traffic/google/status` |
 | `get_search_performance` | `GET /v1/projects/{projectId}/traffic/google/search`, `…/search/queries`, `…/search/pages` |
+| `get_google_ai_search` | `GET /v1/projects/{projectId}/traffic/google/search/ai` |
 | `get_ai_traffic` | `GET /v1/projects/{projectId}/traffic/google/analytics`, `…/analytics/sources`, `…/analytics/pages` |
 | `list_bot_visits` | `GET /v1/projects/{projectId}/traffic/events` |
 | `count_bot_visits` | `GET /v1/projects/{projectId}/traffic/events/count` |
@@ -133,7 +134,7 @@ figure on its own.
 A project with nothing connected answers the Google and bot traffic endpoints with zeros and empty
 lists, which reads exactly like a site nobody visits. `get_integrations_status` reports Search
 Console, Google Analytics, the bot tracker and the sitemap in one call, and the descriptions of
-`get_search_performance`, `get_ai_traffic`, `list_bot_visits`, `count_bot_visits` and `list_crawls`
+`get_search_performance`, `get_google_ai_search`, `get_ai_traffic`, `list_bot_visits`, `count_bot_visits` and `list_crawls`
 tell the model to read it before reporting a zero as a finding.
 
 ### Google's own figures
@@ -141,7 +142,9 @@ tell the model to read it before reporting a zero as a finding.
 `get_search_performance` and `get_ai_traffic` report the period's totals, and `by` ranks it
 instead: `query` or `page` for Search Console, `source` or `page` for the sessions Analytics
 attributes to AI assistants. One tool per pair of endpoints rather than one per endpoint, so the
-tool list stays readable.
+tool list stays readable. `get_google_ai_search` is the exception: the clicks, impressions and
+click-through rate Search Console credits to AI Overviews and AI Mode, with a daily timeline and
+no ranking, because Google reports no position, queries or pages for them.
 
 These count people who arrived, where visibility counts answers that named the brand — and they
 undercount by design, since an assistant that names a brand without linking it sends nobody. Both
