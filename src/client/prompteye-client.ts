@@ -176,6 +176,7 @@ export interface PromptEyeClient {
     suggestionId: string,
     input: AcceptPromptSuggestionInput
   ): Promise<AcceptedPromptSuggestion>;
+  rejectPromptSuggestion(projectId: string, suggestionId: string): Promise<void>;
   getPromptSuggestionAvailability(projectId: string, groupId: string): Promise<SuggestionRunAvailability>;
   generatePromptSuggestions(projectId: string, groupId: string): Promise<SuggestionRun>;
 

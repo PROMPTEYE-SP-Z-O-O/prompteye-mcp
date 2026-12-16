@@ -85,6 +85,7 @@
     { "name": "create_category", "description": "Adds a category or subcategory to file prompts under" },
     { "name": "list_prompt_suggestions", "description": "Prompts worth tracking next, and why" },
     { "name": "accept_prompt_suggestion", "description": "Turns a suggestion into a tracked prompt" },
+    { "name": "reject_prompt_suggestion", "description": "Dismisses a suggestion without tracking it" },
     { "name": "get_prompt_suggestion_availability", "description": "Whether new suggestions can be generated for a group, and why not" },
     { "name": "generate_prompt_suggestions", "description": "Asks PromptEye for new prompt suggestions for a group" },
     { "name": "create_report", "description": "Generates a public visibility report for a brand" },

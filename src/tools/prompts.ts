@@ -281,7 +281,8 @@ export function registerPromptTools(server: McpServer, { client }: ToolContext):
         "already perform. Grouped by the prompt group each would join, strongest demand first. Call " +
         "this when asked what to monitor next, and before ever writing prompts by hand.\n\n" +
         `${AI_TRAFFIC}\n\n${RELATIVE_VOLUME}\n\n${PURCHASE_INTENT}\n\n${COMPANY_FIT}\n\n` +
-        "accept_prompt_suggestion turns one into a tracked prompt; generate_prompt_suggestions asks " +
+        "accept_prompt_suggestion turns one into a tracked prompt, reject_prompt_suggestion dismisses it; " +
+        "generate_prompt_suggestions asks " +
         "PromptEye for new ones for a group.",
       annotations: READ_ONLY,
       inputSchema: {
@@ -328,6 +329,30 @@ export function registerPromptTools(server: McpServer, { client }: ToolContext):
       handled(async () => {
         const accepted = await client.acceptPromptSuggestion(projectId, suggestionId, { promptText });
         return ok(accepted);
+      })
+  );
+
+  server.registerTool(
+    "reject_prompt_suggestion",
+    {
+      title: "Reject a suggested prompt",
+      description:
+        "Dismisses one suggestion from list_prompt_suggestions, the same way rejecting it in the " +
+        "PromptEye app does. It leaves the pending list without becoming a tracked prompt, and its " +
+        "siblings from the same cycle are left untouched. Only a pending suggestion can be rejected; " +
+        "one already accepted or rejected is refused with a conflict.",
+      annotations: WRITES,
+      inputSchema: {
+        ...projectIdShape,
+        suggestionId: z.string().min(1).describe("Id of the suggestion, as list_prompt_suggestions reports it."),
+      },
+      outputSchema: { id: z.string() },
+    },
+    async ({ projectId, suggestionId }) =>
+      handled(async () => {
+        await client.rejectPromptSuggestion(projectId, suggestionId);
+
+        return ok({ id: suggestionId });
       })
   );
 

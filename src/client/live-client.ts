@@ -17,6 +17,7 @@ export function createLiveClient(api: PromptEyeApi): PromptEyeClient {
     listPromptSuggestions: (projectId, query) => api.promptSuggestions.list(projectId, query),
     acceptPromptSuggestion: (projectId, suggestionId, input) =>
       api.promptSuggestions.accept(projectId, suggestionId, input),
+    rejectPromptSuggestion: (projectId, suggestionId) => api.promptSuggestions.reject(projectId, suggestionId),
     getPromptSuggestionAvailability: (projectId, groupId) => api.promptSuggestions.availability(projectId, groupId),
     generatePromptSuggestions: (projectId, groupId) => api.promptSuggestions.generate(projectId, groupId),
     listPrompts: (projectId, query) => api.prompts.list(projectId, query),
