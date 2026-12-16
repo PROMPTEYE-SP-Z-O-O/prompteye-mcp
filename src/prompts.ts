@@ -143,7 +143,8 @@ export function registerPromptWorkflows(server: McpServer): void {
           "what the brand does — and save their answers with update_knowledge_base. Write down what they " +
           "tell you; do not research the brand yourself or fill a field they left blank.\n\n" +
           "3. The prompts. Call list_prompt_suggestions and walk the user through the first set; accept " +
-          "the ones they choose with accept_prompt_suggestion. A new project often has none yet, because " +
+          "the ones they choose with accept_prompt_suggestion, and dismiss the ones they do not want with " +
+          "reject_prompt_suggestion. A new project often has none yet, because " +
           "suggestions are generated per prompt group: once a group exists (upsert_prompt_group), " +
           "get_prompt_suggestion_availability says whether generate_prompt_suggestions would run, and the " +
           "proposals land in list_prompt_suggestions a minute or more later. Only " +

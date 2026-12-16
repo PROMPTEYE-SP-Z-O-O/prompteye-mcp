@@ -50,6 +50,7 @@ Every one of these calls the PromptEye API.
 | `list_prompt_groups` | `GET /v1/projects/{projectId}/groups` |
 | `list_prompt_suggestions` | `GET /v1/projects/{projectId}/prompt-suggestions` |
 | `accept_prompt_suggestion` | `POST /v1/projects/{projectId}/prompt-suggestions/{suggestionId}/accept` |
+| `reject_prompt_suggestion` | `POST /v1/projects/{projectId}/prompt-suggestions/{suggestionId}/reject` |
 | `get_prompt_suggestion_availability` | `GET /v1/projects/{projectId}/prompt-groups/{groupId}/suggestions/availability` |
 | `generate_prompt_suggestions` | `POST /v1/projects/{projectId}/prompt-groups/{groupId}/suggestions/generate` |
 | `add_prompts` | `POST /v1/projects/{projectId}/prompts` |
@@ -202,9 +203,10 @@ key, which is what makes it safe in a browser.
 
 `list_prompt_suggestions` is the way to add prompts: PromptEye generates them from real
 demand and from how people actually put questions to assistants; `generate_prompt_suggestions`
-asks for a new set for a group and `accept_prompt_suggestion` turns one into a tracked prompt.
-`add_prompts` tracks hand-written prompts instead, skipping that, so it says as much in its own
-description and requires `confirmBypassPromptIntelligence: true`.
+asks for a new set for a group, `accept_prompt_suggestion` turns one into a tracked prompt and
+`reject_prompt_suggestion` dismisses a pending one. `add_prompts` tracks hand-written prompts
+instead, skipping that, so it says as much in its own description and requires
+`confirmBypassPromptIntelligence: true`.
 
 ## The branded pages
 

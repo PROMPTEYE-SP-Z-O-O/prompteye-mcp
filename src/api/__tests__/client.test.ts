@@ -951,6 +951,15 @@ describe("PromptEyeApi", () => {
       expect(calls[0].init.body).toBe("{}");
     });
 
+    it("rejects a suggestion with no body and an empty 204 answer", async () => {
+      const { api, calls } = stubFetch(new Response(null, { status: 204 }));
+
+      await expect(api.promptSuggestions.reject("p1", "s 1")).resolves.toBeUndefined();
+      expect(calls[0].url).toBe(`${BASE_URL}/v1/projects/p1/prompt-suggestions/s%201/reject`);
+      expect(calls[0].init.method).toBe("POST");
+      expect(calls[0].init.body).toBeUndefined();
+    });
+
     it("reads the availability and schedules a run for a group", async () => {
       const availability = {
         canRun: false,

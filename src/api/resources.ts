@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { HttpClient, RequestOptions } from "./http.js";
 import {
   AcceptedPromptSuggestionSchema,
@@ -609,6 +610,15 @@ export class PromptSuggestionsResource {
       `${projectPath(projectId)}/prompt-suggestions/${encodeURIComponent(suggestionId)}/accept`,
       input,
       AcceptedPromptSuggestionSchema,
+      options
+    );
+  }
+
+  async reject(projectId: string, suggestionId: string, options?: RequestOptions): Promise<void> {
+    await this.http.post(
+      `${projectPath(projectId)}/prompt-suggestions/${encodeURIComponent(suggestionId)}/reject`,
+      undefined,
+      z.undefined(),
       options
     );
   }

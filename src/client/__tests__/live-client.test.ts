@@ -164,6 +164,10 @@ function liveClient() {
       return new Response(null, { status: 204 });
     }
 
+    if (init.method === "POST" && pathname.endsWith("/reject")) {
+      return new Response(null, { status: 204 });
+    }
+
     if (init.method === "POST") {
       const created =
         pathname === "/v1/projects"
@@ -261,6 +265,15 @@ describe("createLiveClient", () => {
       `/v1/projects/${LIVE_PROJECT.id}`,
       `/v1/projects/${LIVE_PROJECT.id}/categories`,
       `/v1/projects/${LIVE_PROJECT.id}/prompt-suggestions?groupId=g1`,
+    ]);
+  });
+
+  it("rejects a prompt suggestion through the API", async () => {
+    const { client, calls } = liveClient();
+
+    await expect(client.rejectPromptSuggestion(LIVE_PROJECT.id, "s1")).resolves.toBeUndefined();
+    expect(calls).toEqual([
+      { path: `/v1/projects/${LIVE_PROJECT.id}/prompt-suggestions/s1/reject`, method: "POST", body: undefined },
     ]);
   });
 
