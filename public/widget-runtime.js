@@ -70,22 +70,6 @@
   }
 
   /*
-   * ChatGPT's Apps SDK hands the widget its data on `window.openai` and
-   * refreshes it by dispatching `openai:set_globals`. Claude speaks the MCP
-   * Apps handshake below instead; both paths end in the same `show`.
-   */
-  if (window.openai) {
-    applyTheme(window.openai.theme);
-    if (window.openai.toolOutput) show(window.openai.toolOutput);
-
-    window.addEventListener("openai:set_globals", (event) => {
-      const globals = event.detail?.globals ?? window.openai ?? {};
-      if (globals.theme) applyTheme(globals.theme);
-      if (globals.toolOutput) show(globals.toolOutput);
-    });
-  }
-
-  /*
    * The MCP Apps handshake, spoken directly over postMessage.
    *
    * The ext-apps `App` class does this for us, but it is an npm module and
@@ -144,4 +128,23 @@
       protocolVersion: PROTOCOL_VERSION,
     },
   });
+
+  /*
+   * ChatGPT's Apps SDK hands the widget its data on `window.openai` and
+   * refreshes it by dispatching `openai:set_globals`. Claude speaks the MCP
+   * Apps handshake above instead; both paths end in the same `show`.
+   *
+   * This stays last: `show` reports the size, which needs the handshake's
+   * `send` and `lastHeight`, and the host times out unless `ui/initialize` goes out.
+   */
+  if (window.openai) {
+    applyTheme(window.openai.theme);
+    if (window.openai.toolOutput) show(window.openai.toolOutput);
+
+    window.addEventListener("openai:set_globals", (event) => {
+      const globals = event.detail?.globals ?? window.openai ?? {};
+      if (globals.theme) applyTheme(globals.theme);
+      if (globals.toolOutput) show(globals.toolOutput);
+    });
+  }
 })();
