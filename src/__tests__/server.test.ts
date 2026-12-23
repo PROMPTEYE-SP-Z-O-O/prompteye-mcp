@@ -318,7 +318,7 @@ describe("help center", () => {
 describe("widgets", () => {
   const ASSETS = "https://mcp.prompteye.com";
 
-  it.each(["prompts", "sources", "competitors"])(
+  it.each(["prompts", "sources", "competitors", "prompt", "cart", "search", "shelf", "report"])(
     "declares the %s page's border and a CSP that admits only the PromptEye script host",
     async (name) => {
       const client = await connectedClient();
@@ -336,7 +336,7 @@ describe("widgets", () => {
     }
   );
 
-  it.each(["prompts", "sources", "competitors"])(
+  it.each(["prompts", "sources", "competitors", "prompt", "cart", "search", "shelf", "report"])(
     "loads the %s script from the PromptEye host instead of inline, which ChatGPT blocks",
     async (name) => {
       const client = await connectedClient();

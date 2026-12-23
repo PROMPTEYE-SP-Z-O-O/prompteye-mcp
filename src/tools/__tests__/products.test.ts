@@ -17,9 +17,13 @@ const SHELF = {
   promptsTotal: 3,
   clientShop: null,
   shopsAheadOfClient: [],
-  prompts: [],
+  prompts: [
+    { promptId: "pr1", boxes: 0, clientBoxes: 0, positions: 0, clientPositions: 0, share: 0, presence: 0, meanPosition: null },
+  ],
   weeks: [],
 };
+
+let lookUpPrompts: () => Promise<unknown>;
 
 const SHOP = {
   shopKey: "allegro",
@@ -123,6 +127,7 @@ const recorded =
 
 const fakeClient = {
   getProductShelf: recorded("getProductShelf", SHELF),
+  listPrompts: () => lookUpPrompts(),
   listProductShops: recorded("listProductShops", page(SHOP)),
   getProductShop: recorded("getProductShop", SHOP_DETAIL),
   listProducts: recorded("listProducts", page(PRODUCT)),
@@ -144,11 +149,18 @@ async function connectedClient(): Promise<Client> {
 
 beforeEach(() => {
   calls.length = 0;
+  lookUpPrompts = async () => ({
+    data: [
+      { id: "pr1", prompt: "best crm" },
+      { id: "not-on-the-shelf", prompt: "q" },
+    ],
+    nextCursor: null,
+  });
 });
 
 describe("product tools", () => {
   it.each([
-    ["get_product_shelf", { promptId: "pr1" }, SHELF, "getProductShelf", ["p1", { promptId: "pr1" }]],
+    ["get_product_shelf", { promptId: "pr1" }, { ...SHELF, promptTexts: { pr1: "best crm" } }, "getProductShelf", ["p1", { promptId: "pr1" }]],
     ["list_product_shops", { limit: 5 }, page(SHOP), "listProductShops", ["p1", { limit: 5 }]],
     ["get_product_shop", { shopKey: "allegro" }, SHOP_DETAIL, "getProductShop", ["p1", "allegro", {}]],
     ["list_products", { mine: true, q: "shoe" }, page(PRODUCT), "listProducts", ["p1", { mine: true, q: "shoe" }]],
@@ -164,6 +176,18 @@ describe("product tools", () => {
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent).toEqual(expected);
     expect(calls).toEqual([{ method, args }]);
+  });
+
+  it("get_product_shelf still answers when the prompt texts cannot be read", async () => {
+    lookUpPrompts = async () => {
+      throw new Error("429");
+    };
+    const client = await connectedClient();
+
+    const result = await client.callTool({ name: "get_product_shelf", arguments: { projectId: "p1" } });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({ ...SHELF, promptTexts: {} });
   });
 
   it("are all read-only", async () => {

@@ -1,5 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
+import { widgetMeta, widgetUri } from "../widgets.js";
 import { MAX_LIMIT, dateRangeShape } from "../schemas/common.js";
 import {
   AnalyticsPageSchema,
@@ -15,6 +17,8 @@ import {
 import { GOOGLE_BINDING, GOOGLE_DATA, INTEGRATION_STATE } from "./glossary.js";
 import { READ_ONLY, handled, ok, type ToolContext } from "./result.js";
 import { projectIdShape } from "./project-id.js";
+
+export const SEARCH_WIDGET = "search";
 
 /** Which axis a Search Console reading is split along, or the totals when omitted. */
 const SearchBreakdownSchema = z.enum(["query", "page"]);
@@ -67,7 +71,8 @@ export function registerGoogleTools(server: McpServer, { client }: ToolContext):
       })
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_search_performance",
     {
       title: "Read how the site does in Google Search",
@@ -99,6 +104,7 @@ export function registerGoogleTools(server: McpServer, { client }: ToolContext):
           .describe("The ranking, most clicked first. null when by is not set."),
         nextCursor: NextCursorSchema,
       },
+      _meta: widgetMeta(widgetUri(SEARCH_WIDGET), "Reading Google Search…", "Read Google Search"),
     },
     async ({ projectId, by, limit, ...range }) =>
       handled(async () => {
@@ -117,7 +123,8 @@ export function registerGoogleTools(server: McpServer, { client }: ToolContext):
       })
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_google_ai_search",
     {
       title: "Read how the site does in Google's AI search",
@@ -132,6 +139,7 @@ export function registerGoogleTools(server: McpServer, { client }: ToolContext):
       annotations: READ_ONLY,
       inputSchema: { ...projectIdShape, ...dateRangeShape },
       outputSchema: AiSearchSummarySchema.shape,
+      _meta: widgetMeta(widgetUri(SEARCH_WIDGET), "Reading Google AI search…", "Read Google AI search"),
     },
     async ({ projectId, ...range }) =>
       handled(async () => {

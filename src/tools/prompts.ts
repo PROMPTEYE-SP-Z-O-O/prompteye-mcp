@@ -32,6 +32,7 @@ import { DELETES, DESTRUCTIVE_WRITES, READ_ONLY, WRITES, fail, handled, ok, type
 import { projectIdShape } from "./project-id.js";
 
 export const PROMPTS_WIDGET = "prompts";
+export const PROMPT_WIDGET = "prompt";
 
 export function registerPromptTools(server: McpServer, { client }: ToolContext): void {
   registerAppTool(
@@ -78,7 +79,8 @@ export function registerPromptTools(server: McpServer, { client }: ToolContext):
       })
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_prompt",
     {
       title: "Read one prompt",
@@ -97,12 +99,13 @@ export function registerPromptTools(server: McpServer, { client }: ToolContext):
         ...dateRangeShape,
         promptId: z.string().min(1).describe("Id of the prompt, as list_prompts reports it."),
       },
-      outputSchema: PromptDetailSchema.shape,
+      outputSchema: { ...PromptDetailSchema.shape, projectName: z.string(), brand: z.string() },
+      _meta: widgetMeta(widgetUri(PROMPT_WIDGET), "Reading the prompt…", "Read the prompt"),
     },
     async ({ projectId, promptId, ...range }) =>
       handled(async () => {
-        const prompt = await client.getPrompt(projectId, promptId, range);
-        return ok(prompt);
+        const [project, prompt] = await Promise.all([client.getProject(projectId), client.getPrompt(projectId, promptId, range)]);
+        return ok({ ...prompt, projectName: project.name, brand: project.brand });
       })
   );
 

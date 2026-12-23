@@ -1,71 +1,66 @@
 /** The prompts a project is tracked on, with what each one earned in the period. */
 function render(data) {
   const prompts = data?.data ?? [];
+  setContext(["Prompts", data?.projectName].filter(Boolean).join(" · "));
 
   if (prompts.length === 0) {
     empty("No prompts match these filters. Add prompts or change the filters.");
     return;
   }
 
-  const measured = prompts.filter(
-    (prompt) => prompt.metrics?.visibility !== null && prompt.metrics?.visibility !== undefined
-  );
+  const measured = prompts.filter((prompt) => !isMissing(prompt.metrics?.visibility));
+  const named = measured.filter((prompt) => prompt.metrics.visibility > 0).length;
   const average = measured.length
     ? Math.round((measured.reduce((sum, prompt) => sum + prompt.metrics.visibility, 0) / measured.length) * 10) / 10
     : null;
-  const silent = prompts.filter((prompt) => (prompt.metrics?.visibility ?? 0) === 0).length;
-  const max = Math.max(1, ...prompts.map((prompt) => prompt.metrics?.visibility ?? 0));
+  const scope = data.nextCursor ? "on this page" : "listed";
+  const title = measured.length
+    ? `AI names ${data.brand ?? "your brand"} on ${named} of ${measured.length} prompts${data.nextCursor ? " on this page" : ""}`
+    : "Prompts tracked in AI answers";
 
-  const VISIBLE_ROWS = 10;
+  const points = (change) => (isMissing(change) ? "—" : signedPoints(change));
+
   const row = (prompt) => {
-    const visibility = prompt.metrics?.visibility ?? 0;
-    const change = prompt.change?.visibility;
-    const chips = [
-      prompt.status !== "active" ? `<span class="chip">${esc(prompt.status)}</span>` : "",
-      prompt.businessPriority ? `<span class="chip brand">${esc(prompt.businessPriority)}</span>` : "",
-      ...(prompt.categories ?? []).slice(0, 2).map((category) => `<span class="chip">${esc(category)}</span>`),
-    ].join("");
+    const visibility = prompt.metrics?.visibility;
+    const details = [
+      prompt.status !== "active" ? prompt.status : "",
+      prompt.businessPriority ? `${prompt.businessPriority.replace("_", " ")} priority` : "",
+      ...(prompt.categories ?? []).slice(0, 2),
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
-    return `<div class="row stacked">
-      <div>
-        <div class="row-name" title="${esc(prompt.prompt)}">${esc(prompt.prompt)}</div>
-        ${chips ? `<div class="row-sub">${chips}</div>` : ""}
-      </div>
-      <div class="track"><div class="fill other" style="width:${Math.max(2, (visibility / max) * 100)}%"></div></div>
-      <div class="row-value">
-        <strong>${esc(fmt(prompt.metrics?.visibility, "%"))}</strong>
-        ${
-          change === null || change === undefined
-            ? ""
-            : `<div class="delta ${change === 0 ? "flat" : change > 0 ? "up" : "down"}">${
-                change > 0 ? "+" : ""
-              }${change} pp</div>`
-        }
-      </div>
-    </div>`;
+    return `<tr>
+      <td class="name"><b>${esc(prompt.prompt)}</b>${details ? `<small>${esc(details)}</small>` : ""}<small class="details">Change ${points(prompt.change?.visibility)}</small></td>
+      <td>${barCell(visibility, fmt(visibility, "%"))}</td>
+      <td class="wide ${prompt.change?.visibility < 0 ? "down" : "up"}">${points(prompt.change?.visibility)}</td>
+    </tr>`;
   };
-  const visible = prompts.slice(0, VISIBLE_ROWS).map(row).join("");
-  const hidden = prompts.slice(VISIBLE_ROWS).map(row).join("");
+
+  const table = expandable(prompts, row);
 
   root.innerHTML = `
-    <h1>${esc(data.projectName ?? data.brand ?? "Prompts")}</h1>
-    <div class="sub">${prompts.length} prompt(s)${
-      data.nextCursor ? ", first page" : ""
-    } · ranked as the API returns them, newest first</div>
-    <div class="tiles">
-      ${tile("Prompts", prompts.length, "", null)}
-      ${tile("Average visibility", average, "%", null)}
-      ${tile("Never named", silent, "", null)}
-    </div>
-    <section>
-      <h2>Visibility per prompt</h2>
-      <div class="rows">${visible}</div>
-      ${
-        hidden
-          ? `<details style="margin-top:7px"><summary class="sub">Show all (${prompts.length})</summary><div class="rows" style="margin-top:7px">${hidden}</div></details>`
-          : ""
-      }
-      ${data.nextCursor ? '<p class="sub" style="margin-top:8px">More prompts follow on the next page.</p>' : ""}
-    </section>`;
-  root.querySelector("details")?.addEventListener("toggle", reportSize);
+    <h1>${esc(title)}</h1>
+    <p class="sub">Visibility is the share of AI answers to a prompt that name the brand. Newest prompts come first.${
+      data.nextCursor ? " The numbers cover this page only." : ""
+    }</p>
+    ${measures([
+      ["Average visibility", fmt(average, "%"), `across ${measured.length} measured prompts`],
+      ["Prompts", prompts.length, scope],
+      ["Never named", measured.length ? measured.length - named : "—", "measured at 0%"],
+    ])}
+    <table>
+      <thead>
+        <tr>
+          <th class="name">Prompt</th>
+          <th class="main">Visibility<small>all models</small></th>
+          <th class="wide">Change</th>
+        </tr>
+      </thead>
+      ${table.bodies}
+    </table>
+    ${table.button}
+    ${data.nextCursor ? '<p class="next">More prompts follow on the next page.</p>' : ""}`;
+
+  wireShowAll();
 }

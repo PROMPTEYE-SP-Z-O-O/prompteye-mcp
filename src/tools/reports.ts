@@ -1,9 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
+import { widgetMeta, widgetUri } from "../widgets.js";
 import { paginationShape } from "../schemas/common.js";
 import { CreatedReportSchema, NextCursorSchema, REPORT_REACH, ReportDetailSchema, ReportSchema } from "../schemas/prompteye.js";
 import { PUBLIC_REPORTS } from "./glossary.js";
 import { READ_ONLY, WRITES, handled, ok, type ToolContext } from "./result.js";
+
+export const REPORT_WIDGET = "report";
 
 export function registerReportTools(server: McpServer, { client, baseUrl }: ToolContext): void {
   server.registerTool(
@@ -165,7 +169,8 @@ export function registerReportTools(server: McpServer, { client, baseUrl }: Tool
       })
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_report",
     {
       title: "Read one public report",
@@ -180,6 +185,7 @@ export function registerReportTools(server: McpServer, { client, baseUrl }: Tool
         reportId: z.string().min(1).describe("Id of the report, as create_report or list_reports reports it."),
       },
       outputSchema: ReportDetailSchema.shape,
+      _meta: widgetMeta(widgetUri(REPORT_WIDGET), "Reading the report…", "Read the report"),
     },
     async ({ reportId }) =>
       handled(async () => {

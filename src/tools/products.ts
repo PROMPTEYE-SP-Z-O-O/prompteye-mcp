@@ -1,5 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
+import { widgetMeta, widgetUri } from "../widgets.js";
 import { DEFAULT_LIMIT, MAX_LIMIT, dateRangeShape, promptScopeShape } from "../schemas/common.js";
 import {
   NextCursorSchema,
@@ -15,6 +17,8 @@ import {
 import { PRODUCTS_SCOPE } from "./glossary.js";
 import { projectIdShape } from "./project-id.js";
 import { READ_ONLY, handled, ok, type ToolContext } from "./result.js";
+
+export const SHELF_WIDGET = "shelf";
 
 const { promptId, groupId } = promptScopeShape("Report on");
 
@@ -44,7 +48,8 @@ const shopKeyShape = {
 const listOutput = <T extends z.ZodTypeAny>(row: T) => ({ data: z.array(row), nextCursor: NextCursorSchema });
 
 export function registerProductTools(server: McpServer, { client }: ToolContext): void {
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_product_shelf",
     {
       title: "Read how often ChatGPT's product boxes carry the client's shop",
@@ -56,12 +61,27 @@ export function registerProductTools(server: McpServer, { client }: ToolContext)
         PRODUCTS_SCOPE,
       annotations: READ_ONLY,
       inputSchema: productScopeShape,
-      outputSchema: ProductShelfSchema.shape,
+      outputSchema: {
+        ...ProductShelfSchema.shape,
+        promptTexts: z
+          .record(z.string(), z.string())
+          .describe(
+            "The text of the prompts in prompts, by promptId. A text can be missing: only the newest 200 prompts are looked up, and the map is empty when that lookup fails."
+          ),
+      },
+      _meta: widgetMeta(widgetUri(SHELF_WIDGET), "Reading the product shelf…", "Read the product shelf"),
     },
     async ({ projectId, ...query }) =>
       handled(async () => {
-        const shelf = await client.getProductShelf(projectId, query);
-        return ok(shelf);
+        const [shelf, page] = await Promise.all([
+          client.getProductShelf(projectId, query),
+          client.listPrompts(projectId, { limit: MAX_LIMIT }).catch(() => ({ data: [] })),
+        ]);
+        const onShelf = new Set(shelf.prompts.map((row) => row.promptId));
+        const promptTexts = Object.fromEntries(
+          page.data.filter((entry) => onShelf.has(entry.id)).map((entry) => [entry.id, entry.prompt])
+        );
+        return ok({ ...shelf, promptTexts });
       })
   );
 

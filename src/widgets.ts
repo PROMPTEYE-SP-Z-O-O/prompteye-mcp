@@ -6,13 +6,14 @@ import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/e
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, "../public");
+export const FONTS_DIR = path.join(PUBLIC_DIR, "fonts");
 
 /** The uri a tool points at, and the resource is served under. */
 export const widgetUri = (name: string): string => `ui://prompteye/${name}.html`;
 
 const WIDGET_NAME = /^[a-z]+$/;
 
-/** Where the widget scripts are served: ChatGPT runs no inline script, so each page loads its script from here. */
+/** Where the widget scripts and fonts are served: ChatGPT runs no inline script, so each page loads its script from here. */
 export const WIDGET_ASSETS_ORIGIN = new URL(process.env.MCP_PUBLIC_URL ?? "https://mcp.prompteye.com/mcp").origin;
 
 const pages = new Map<string, string>();
@@ -54,6 +55,7 @@ function widgetHtml(name: string, title: string): string {
 
   return shell
     .replace("{{TITLE}}", title)
+    .replaceAll("{{ORIGIN}}", WIDGET_ASSETS_ORIGIN)
     .replace("{{SCRIPTS}}", `<script src="${WIDGET_ASSETS_ORIGIN}/widgets/${name}.js"></script>`);
 }
 
