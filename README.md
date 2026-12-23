@@ -187,6 +187,32 @@ article of a `ready` brief, without generating anything. `record_published_artic
 for indexing — at most once every 7 days per URL; a repeat comes back with `skipped` saying why.
 Following citations is done in the PromptEye app under [Content](https://app.prompteye.com/content).
 
+### Buying backlinks
+
+The assistant fills the project's backlink cart and the user checks it and pays once in the
+PromptEye app; the server never pays. The order of work is:
+
+1. `list_sources` with `includeOffers=true`. Only `sponsoredArticle` and `linkInsert` offers can be
+   ordered; mentions cannot.
+2. For each sponsored article, pick an article from `list_articles` whose status is `ready`,
+   `published` or `tracked`, and confirm it with `get_article`. A `draft` has to be approved in
+   the app first. Use a different article for each placement unless the user asks otherwise. For
+   each link insert, agree the target page.
+3. `get_backlink_cart`: the cart is shared with colleagues.
+4. Before `add_to_backlink_cart`, show the user every line as offer, page, price, and article
+   title or target page, and wait for an explicit yes to that list. The assistant's own
+   `get_article` check is not consent. Ask before replacing content already saved on a line.
+5. `add_to_backlink_cart` with each line's `content`: `{type: "sponsoredArticle", articleId}` or
+   `{type: "linkInsert", targetUrl}`.
+6. `get_backlink_cart`: compare each line's price, type and content with what was agreed, tell the
+   user about any difference, then give them `cartUrl`.
+
+A sponsored article also needs the project's advertising disclaimer. Content the API did not save
+comes back in `contentProblems`: `ARTICLE_NOT_FOUND` (pick an article of this project),
+`ARTICLE_NOT_READY` (approve it or pick a ready one) or `CONTENT_TYPE_MISMATCH` (send the content
+that matches the offer's type). For any other code the content was not saved and can be filled in
+in the app. An article or target page other than the one the user approved needs a new yes.
+
 ### Public reports
 
 Next to tracking sits PromptEye's lead magnet, sold to agencies white-label: a prospect fills in

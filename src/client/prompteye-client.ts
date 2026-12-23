@@ -21,6 +21,7 @@ import type {
   Audit,
   BacklinkCart,
   BacklinkCartItemRef,
+  BacklinkCartItemRequest,
   AuditUsage,
   BrandAnalysisAvailability,
   BrandAnalysisRun,
@@ -253,7 +254,7 @@ export interface PromptEyeClient {
   listTrackedContents(projectId: string, query: PageQuery): Promise<Page<TrackedContent>>;
 
   getBacklinkCart(projectId: string): Promise<{ data: BacklinkCart }>;
-  addToBacklinkCart(projectId: string, items: BacklinkCartItemRef[]): Promise<AddBacklinkCartItemsResult>;
+  addToBacklinkCart(projectId: string, items: BacklinkCartItemRequest[]): Promise<AddBacklinkCartItemsResult>;
   removeFromBacklinkCart(projectId: string, ref: BacklinkCartItemRef): Promise<{ data: BacklinkCart }>;
 
   listAnswers(projectId: string, query: AnswerQuery): Promise<Page<Answer>>;
