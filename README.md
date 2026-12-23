@@ -70,6 +70,8 @@ Every one of these calls the PromptEye API.
 | `get_article` | `GET /v1/content/articles/{articleId}` |
 | `generate_article_schema` | `POST /v1/content/articles/{articleId}/schema` |
 | `list_sources` | `GET /v1/projects/{projectId}/sources` |
+| `get_source_types_over_time` | `GET /v1/projects/{projectId}/source-types` |
+| `list_tracked_contents` | `GET /v1/projects/{projectId}/tracked-contents` |
 | `get_backlink_cart` | `GET /v1/projects/{projectId}/backlink-cart` |
 | `add_to_backlink_cart` | `POST /v1/projects/{projectId}/backlink-cart/items` |
 | `remove_from_backlink_cart` | `DELETE /v1/projects/{projectId}/backlink-cart/items` |

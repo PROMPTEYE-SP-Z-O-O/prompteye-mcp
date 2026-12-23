@@ -651,6 +651,50 @@ export const CitedPageSchema = z.object({
 
 export const CitedPagePageSchema = pageOf(CitedPageSchema);
 
+const citedSourceType = z
+  .string()
+  .describe(
+    "Kind of site: news_media, vertical_portal, corporate, expert_blog, aggregator, review_platform, tool, " +
+      "institution, encyclopedia, forum_ugc, social_media, video_platform, or unclassified."
+  );
+
+export const SourceTypeRowSchema = z.object({
+  day: z.string().describe("Day the links were cited, YYYY-MM-DD."),
+  model: z.string().describe("The assistant that cited them."),
+  sourceType: citedSourceType,
+  ownDomain: z.boolean().describe("true = these links point to the brand's own domains."),
+  links: z.number().int().describe("Links of this type cited on that day by that assistant."),
+});
+
+export const SourceTypeTotalSchema = z.object({
+  sourceType: citedSourceType,
+  links: z.number().int().describe("Links of this type over the whole period."),
+  share: z.number().describe("Percentage from 0 to 100 of all links cited in the period."),
+});
+
+export const SourceTypePageSchema = z.object({
+  data: z.array(SourceTypeRowSchema),
+  totals: z
+    .array(SourceTypeTotalSchema)
+    .describe("One entry per type over the whole period and filter, the same on every page. unclassified comes last."),
+  coverage: z
+    .number()
+    .describe(
+      "Fraction from 0 to 1 (not a percentage) of the links in the period and filter that have a source type. " +
+        "The rest are unclassified."
+    ),
+  nextCursor: NextCursorSchema,
+});
+
+export const TrackedContentSchema = z.object({
+  url: z.string().describe("Address of the publication."),
+  title: z.string().describe("Title of the publication."),
+  sourceType: citedSourceType,
+  sponsored: z.boolean().describe("true = marked as a sponsored publication."),
+});
+
+export const TrackedContentPageSchema = pageOf(TrackedContentSchema);
+
 export const ANSWER_BRAND_PRESENCE = ["named", "missing"] as const;
 
 /** What an answer reports; the `brand` filter takes only ANSWER_BRAND_PRESENCE. */
@@ -1378,6 +1422,10 @@ export type BacklinkCartItemRequest = z.infer<typeof BacklinkCartItemRequestSche
 export type AddBacklinkCartItemsResult = z.infer<typeof AddBacklinkCartItemsResponseSchema>;
 export type SponsoredOffer = z.infer<typeof SponsoredOfferSchema>;
 export type CitedDomain = z.infer<typeof CitedDomainSchema>;
+export type SourceTypeRow = z.infer<typeof SourceTypeRowSchema>;
+export type SourceTypeTotal = z.infer<typeof SourceTypeTotalSchema>;
+export type SourceTypePage = z.infer<typeof SourceTypePageSchema>;
+export type TrackedContent = z.infer<typeof TrackedContentSchema>;
 export type Competitor = z.infer<typeof CompetitorSchema>;
 export type CompetitorExclusion = z.infer<typeof CompetitorExclusionSchema>;
 export type CompetitorGroup = z.infer<typeof CompetitorGroupSchema>;

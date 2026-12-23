@@ -89,6 +89,8 @@ import type {
   UpdatePromptGroupInput,
   UpdatePromptInput,
   Workspace,
+  SourceTypePage,
+  TrackedContent,
 } from "../schemas/prompteye.js";
 
 export type PageQuery = { limit?: number; cursor?: string };
@@ -105,6 +107,8 @@ export type SourceQuery = RangeQuery & PromptScopeQuery & { limit?: number; incl
 
 /** Source pages take no prompt scope; the API rejects it. */
 export type SourcePageQuery = RangeQuery & { limit?: number };
+
+export type SourceTypeQuery = RangeQuery & PageQuery;
 
 export type AnswerQuery = DateRange &
   PageQuery & {
@@ -246,6 +250,8 @@ export interface PromptEyeClient {
 
   listSources(projectId: string, query: SourceQuery): Promise<Page<CitedDomain>>;
   listSourcePages(projectId: string, query: SourcePageQuery): Promise<Page<CitedPage>>;
+  listSourceTypes(projectId: string, query: SourceTypeQuery): Promise<SourceTypePage>;
+  listTrackedContents(projectId: string, query: PageQuery): Promise<Page<TrackedContent>>;
 
   getBacklinkCart(projectId: string): Promise<{ data: BacklinkCart }>;
   addToBacklinkCart(projectId: string, items: BacklinkCartItemRequest[]): Promise<AddBacklinkCartItemsResult>;

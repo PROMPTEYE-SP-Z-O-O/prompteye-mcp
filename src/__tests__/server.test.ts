@@ -97,6 +97,18 @@ const CRAWL_HEALTH = {
 
 const SUGGESTION_RUN = { runId: null, skipped: "nothing_to_suggest" };
 
+const SOURCE_TYPES = {
+  data: [{ day: "2026-09-01", model: "gpt", sourceType: "news_media", ownDomain: false, links: 3 }],
+  totals: [{ sourceType: "news_media", links: 3, share: 100 }],
+  coverage: 1,
+  nextCursor: null,
+};
+
+const TRACKED_CONTENTS = {
+  data: [{ url: "https://news.example/post", title: "Acme in the news", sourceType: "news_media", sponsored: false }],
+  nextCursor: null,
+};
+
 const suggestionRuns: Array<{ projectId: string; groupId: string }> = [];
 
 let projectReads = 0;
@@ -115,6 +127,8 @@ const fakeClient = {
   getAiSearchSummary: async () => AI_SEARCH_SUMMARY,
   getSitemap: async () => NO_SITEMAP,
   getCrawlHealth: async () => CRAWL_HEALTH,
+  listSourceTypes: async () => SOURCE_TYPES,
+  listTrackedContents: async () => TRACKED_CONTENTS,
   generatePromptSuggestions: async (projectId: string, groupId: string) => {
     suggestionRuns.push({ projectId, groupId });
     return SUGGESTION_RUN;
@@ -336,6 +350,8 @@ describe("tool results", () => {
     ["get_search_performance", { projectId: PROJECT.id }, { by: null, summary: SEARCH_SUMMARY, data: null, nextCursor: null }],
     ["get_sitemap", { projectId: PROJECT.id }, NO_SITEMAP],
     ["list_workspaces", {}, WORKSPACES],
+    ["get_source_types_over_time", { projectId: PROJECT.id }, SOURCE_TYPES],
+    ["list_tracked_contents", { projectId: PROJECT.id }, TRACKED_CONTENTS],
     ["get_crawl_health", { projectId: PROJECT.id, kind: "ai" }, CRAWL_HEALTH],
     ["generate_prompt_suggestions", { projectId: PROJECT.id, groupId: "g1" }, SUGGESTION_RUN],
   ])("%s answers the API data as structured content and as its serialized JSON", async (name, args, expected) => {

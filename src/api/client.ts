@@ -20,7 +20,9 @@ import {
   PromptSuggestionsResource,
   ReportsResource,
   SourcesResource,
+  SourceTypesResource,
   TopicalMapsResource,
+  TrackedContentsResource,
   TrafficResource,
   WorkspacesResource,
 } from "./resources.js";
@@ -58,6 +60,8 @@ export class PromptEyeApi {
   readonly promptGroups: PromptGroupsResource;
   readonly promptSuggestions: PromptSuggestionsResource;
   readonly sources: SourcesResource;
+  readonly sourceTypes: SourceTypesResource;
+  readonly trackedContents: TrackedContentsResource;
   readonly backlinkCart: BacklinkCartResource;
   readonly answers: AnswersResource;
   readonly competitors: CompetitorsResource;
@@ -94,6 +98,8 @@ export class PromptEyeApi {
     this.promptGroups = new PromptGroupsResource(http);
     this.promptSuggestions = new PromptSuggestionsResource(http);
     this.sources = new SourcesResource(http);
+    this.sourceTypes = new SourceTypesResource(http);
+    this.trackedContents = new TrackedContentsResource(http);
     this.backlinkCart = new BacklinkCartResource(http);
     this.answers = new AnswersResource(http);
     this.competitors = new CompetitorsResource(http);
