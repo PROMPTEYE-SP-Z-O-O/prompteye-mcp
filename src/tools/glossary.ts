@@ -21,7 +21,8 @@ export const AI_TRAFFIC =
   "behind the question.";
 
 export const BACKLINK_BUYING_STEPS =
-  "To prepare a purchase: (1) find offers with list_sources includeOffers=true; only sponsoredArticle and " +
+  "To prepare a purchase: (1) find offers with list_sources includeOffers=true, or with list_topical_portals " +
+  "for portals matched to the topics of the project's website, cited or not; only sponsoredArticle and " +
   "linkInsert offers can be ordered, mentions cannot; (2) for each sponsored article, pick an article with " +
   "list_articles whose status is `ready`, `published` or `tracked`, matching it by title and prompt, and confirm " +
   "it with get_article; a `draft` must first be approved by the user in the PromptEye app; use a different article " +
@@ -30,9 +31,14 @@ export const BACKLINK_BUYING_STEPS =
   "the user every line as offer, page, price, and article title or target page, and wait for an explicit yes to " +
   "that list; your own get_article check is not consent; ask before replacing content already saved on a line; " +
   "(5) add_to_backlink_cart with `content`; (6) compare each line's price, type and content in get_backlink_cart " +
-  "with what was agreed, and tell the user about any difference before giving `cartUrl`; (7) give the user " +
-  "`cartUrl`, where they check the cart and pay. You never pay. A sponsored article also needs the project's " +
-  "advertising disclaimer: ask the user to make sure it is set in the app.";
+  "with what was agreed, and tell the user about any difference; (7) run check_backlink_cart and fix what you can " +
+  "of the problems it lists, asking for a new yes before removing a line (the cart is shared, it may be a " +
+  "colleague's) or changing an offer, article or target page, then check once more; tell the user any problem only " +
+  "they can fix in the app, such as a missing disclaimer or an article not approved; a 422 means online ordering " +
+  "is off: do not retry, tell the user the cart cannot be paid online for now and do not send them to pay, " +
+  "`cartUrl` is then only for viewing the cart; (8) otherwise give the user `cartUrl`, where they check the cart " +
+  "and pay; (9) once they have paid, read the status with list_purchases. You never pay. A sponsored article also " +
+  "needs the project's advertising disclaimer: ask the user to make sure it is set in the app.";
 
 export const BACKLINK_CONTENT_PROBLEMS =
   "`contentProblems` lists the lines whose content was not saved: a new line is added without it, and a line " +

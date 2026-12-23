@@ -5,6 +5,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { PromptEyeClient } from "../client/prompteye-client.js";
 import { createClient } from "../config.js";
 import { createMcpServer } from "../server.js";
+import { BACKLINK_BUYING_STEPS } from "../tools/glossary.js";
 
 const PROJECT = {
   id: "p1",
@@ -180,6 +181,14 @@ describe("tools/list", () => {
       expect(tool.outputSchema).toMatchObject({ $schema: "https://json-schema.org/draft/2020-12/schema" });
       expect(draft07Keywords(tool.outputSchema)).toEqual([]);
     });
+  });
+
+  it("registers exactly the tools manifest.json lists", async () => {
+    const client = await connectedClient();
+    const { tools } = await client.listTools();
+    const manifest = JSON.parse(readFileSync("manifest.json", "utf8")) as { tools: { name: string }[] };
+
+    expect(manifest.tools.map((tool) => tool.name).sort()).toEqual(tools.map((tool) => tool.name).sort());
   });
 
   it("never sends the model to a project chosen earlier or to a removed tool", async () => {
@@ -568,5 +577,38 @@ describe("the placement supplier", () => {
 
   it.each(["manifest.json", "README.md"])("is not named in %s", (file) => {
     expect(readFileSync(file, "utf8")).not.toMatch(SUPPLIER_NAMES);
+  });
+});
+
+describe("the buying steps", () => {
+  it("name thematic portals as a source of offers", () => {
+    expect(BACKLINK_BUYING_STEPS).toContain("list_topical_portals");
+  });
+
+  it("check the cart after adding, fix the problems and only then hand over cartUrl", () => {
+    const checkedAt = BACKLINK_BUYING_STEPS.indexOf("check_backlink_cart");
+
+    expect(checkedAt).toBeGreaterThan(BACKLINK_BUYING_STEPS.indexOf("add_to_backlink_cart"));
+    expect(BACKLINK_BUYING_STEPS.slice(checkedAt)).toMatch(/problems[\s\S]*`cartUrl`/);
+    expect(BACKLINK_BUYING_STEPS.slice(checkedAt)).toMatch(/fix/i);
+    expect(BACKLINK_BUYING_STEPS).toMatch(/\(8\) otherwise give the user `cartUrl`/);
+  });
+
+  it("ask for a new yes before removing a line from the shared cart", () => {
+    expect(BACKLINK_BUYING_STEPS).toMatch(/new yes before removing a line/);
+    expect(BACKLINK_BUYING_STEPS).toMatch(/shared/);
+  });
+
+  it("do not retry or send the user to pay when online ordering is off", () => {
+    expect(BACKLINK_BUYING_STEPS).toMatch(/422 means online ordering is off[^;]*do not retry/);
+    expect(BACKLINK_BUYING_STEPS).toMatch(/do not send them to pay/);
+    expect(BACKLINK_BUYING_STEPS).toMatch(/`cartUrl` is then only for viewing the cart/);
+  });
+
+  it("read the status of the purchase after the user has paid", () => {
+    const readAt = BACKLINK_BUYING_STEPS.indexOf("list_purchases");
+
+    expect(readAt).toBeGreaterThan(BACKLINK_BUYING_STEPS.indexOf("`cartUrl`"));
+    expect(readAt).toBeGreaterThan(BACKLINK_BUYING_STEPS.indexOf("check_backlink_cart"));
   });
 });

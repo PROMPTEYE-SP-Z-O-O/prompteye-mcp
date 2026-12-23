@@ -23,6 +23,7 @@ import { registerSourceInsightTools } from "./tools/source-insights.js";
 import { PROMPTS_WIDGET, registerPromptTools } from "./tools/prompts.js";
 import { registerProductTools } from "./tools/products.js";
 import { registerProjectTools } from "./tools/projects.js";
+import { registerPurchaseTools } from "./tools/purchases.js";
 import { registerReportTools } from "./tools/reports.js";
 import { registerSchemaTools } from "./tools/schema.js";
 import { registerTopicalMapTools } from "./tools/maps.js";
@@ -91,6 +92,7 @@ export function createMcpServer(context: ToolContext): McpServer {
   registerSourceTools(server, context);
   registerSourceInsightTools(server, context);
   registerBacklinkCartTools(server, context);
+  registerPurchaseTools(server, context);
 
   registerWidget(
     server,

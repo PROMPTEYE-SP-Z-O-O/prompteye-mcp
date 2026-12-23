@@ -25,7 +25,28 @@ const TRACKED_CONTENTS = {
   nextCursor: null,
 };
 
-const TOOLS = ["get_source_types_over_time", "list_tracked_contents"];
+const PORTAL_OFFER = {
+  offerId: "a-4821",
+  type: "sponsoredArticle",
+  scope: "portal",
+  price: 450,
+  currency: "PLN",
+  isFollow: true,
+  isPermanent: false,
+};
+
+const PORTAL = {
+  domain: "portal.example",
+  url: "https://portal.example",
+  matchPercent: 100,
+  priceFrom: 450,
+  currency: "PLN",
+  offers: [PORTAL_OFFER],
+};
+
+const PORTALS = { data: [PORTAL], nextCursor: "c2" };
+
+const TOOLS = ["get_source_types_over_time", "list_tracked_contents", "list_topical_portals"];
 
 async function connectedTo(status: number, body: unknown) {
   const urls: string[] = [];
@@ -209,6 +230,156 @@ describe("list_tracked_contents", () => {
     const { call } = await connectedTo(status, { error: { code, message } });
 
     const result = await call("list_tracked_contents", { projectId: "p1" });
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain(message);
+  });
+});
+
+describe("list_topical_portals", () => {
+  it("reads one page of the project's portals with limit and cursor passed through", async () => {
+    const { call, urls, methods } = await connectedTo(200, PORTALS);
+
+    const result = await call("list_topical_portals", { projectId: "a/b", limit: 100, cursor: "c1" });
+
+    expect(result.isError).toBeFalsy();
+    expect(urls).toEqual([`${BASE_URL}/v1/projects/a%2Fb/topical-portals?limit=100&cursor=c1`]);
+    expect(methods).toEqual(["GET"]);
+    expect(result.structuredContent).toEqual(PORTALS);
+    expect(result.content).toEqual([{ type: "text", text: JSON.stringify(PORTALS) }]);
+  });
+
+  it("sends no paging the caller did not give", async () => {
+    const { call, urls } = await connectedTo(200, PORTALS);
+
+    await call("list_topical_portals", { projectId: "p1" });
+
+    expect(urls).toEqual([`${BASE_URL}/v1/projects/p1/topical-portals`]);
+  });
+
+  it("answers a project without matched portals with an empty page", async () => {
+    const empty = { data: [], nextCursor: null };
+    const { call } = await connectedTo(200, empty);
+
+    const result = await call("list_topical_portals", { projectId: "p1" });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual(empty);
+  });
+
+  it("keeps a portal without match, price or offers", async () => {
+    const bare = { data: [{ ...PORTAL, matchPercent: null, priceFrom: null, offers: [] }], nextCursor: null };
+    const { call } = await connectedTo(200, bare);
+
+    const result = await call("list_topical_portals", { projectId: "p1" });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual(bare);
+  });
+
+  it("answers an offer type and scope added later", async () => {
+    const offers = [{ ...PORTAL_OFFER, type: "podcastSlot", scope: "network" }];
+    const later = { data: [{ ...PORTAL, offers }], nextCursor: null };
+    const { call } = await connectedTo(200, later);
+
+    const result = await call("list_topical_portals", { projectId: "p1" });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual(later);
+  });
+
+  it("drops a supplier field the API might send with an offer", async () => {
+    const offers = [{ ...PORTAL_OFFER, provider: "linkhouse" }];
+    const { call } = await connectedTo(200, { data: [{ ...PORTAL, offers }], nextCursor: null });
+
+    const result = await call("list_topical_portals", { projectId: "p1" });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({ data: [PORTAL], nextCursor: null });
+    expect(JSON.stringify(result)).not.toMatch(/provider|linkhouse/i);
+  });
+
+  it("answers an offerId and url that add_to_backlink_cart sends on as they are", async () => {
+    const cart = { projectId: "p1", items: [], totals: [], cartUrl: "https://app.example/cart", updatedAt: null };
+    const sent: unknown[] = [];
+    const fetch: FetchLike = async (url, init) => {
+      if (init.method !== "POST") return new Response(JSON.stringify(PORTALS), { status: 200 });
+      sent.push(JSON.parse(init.body as string));
+      return new Response(JSON.stringify({ data: cart, rejected: [], contentProblems: [] }), { status: 200 });
+    };
+    const server = createMcpServer({
+      client: createLiveClient(new PromptEyeApi({ token: "pe_live_test_token", baseUrl: BASE_URL, fetch })),
+      baseUrl: BASE_URL,
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test-client", version: "0.0.0" });
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    const listed = (await client.callTool({ name: "list_topical_portals", arguments: { projectId: "p1" } })) as CallToolResult;
+    expect(listed.isError).toBeFalsy();
+    const [portal] = (listed.structuredContent as typeof PORTALS).data;
+    const items = [{ offerId: portal.offers[0].offerId, url: portal.url }];
+    const added = await client.callTool({ name: "add_to_backlink_cart", arguments: { projectId: "p1", items } });
+
+    expect(added.isError).toBeFalsy();
+    expect(sent).toEqual([{ items: [{ offerId: "a-4821", url: "https://portal.example" }] }]);
+  });
+
+  it.each([
+    ["a missing project", {}],
+    ["a limit above 100", { projectId: "p1", limit: 101 }],
+    ["a limit of zero", { projectId: "p1", limit: 0 }],
+  ])("refuses %s without calling the API", async (_case, args) => {
+    const { call, toolNamed, urls } = await connectedTo(200, PORTALS);
+    toolNamed("list_topical_portals");
+
+    const result = await call("list_topical_portals", args);
+
+    expect(result.isError).toBe(true);
+    expect(urls).toEqual([]);
+  });
+
+  it("advertises the portals, their offers without a provider and nextCursor", async () => {
+    const { toolNamed } = await connectedTo(200, PORTALS);
+
+    const schema = toolNamed("list_topical_portals").outputSchema;
+
+    expect(schema?.required).toEqual(expect.arrayContaining(["data", "nextCursor"]));
+    expect(schema?.properties).toMatchObject({
+      data: {
+        items: {
+          required: expect.arrayContaining(["domain", "url", "matchPercent", "priceFrom", "currency", "offers"]),
+          properties: {
+            offers: { items: { required: expect.arrayContaining(["offerId", "type", "price", "currency"]) } },
+          },
+        },
+      },
+    });
+    expect(JSON.stringify(schema)).not.toMatch(/"provider"/);
+  });
+
+  it("tells the model to pass offerId and url to the cart once the user agrees", async () => {
+    const { toolNamed } = await connectedTo(200, PORTALS);
+
+    const description = toolNamed("list_topical_portals").description;
+
+    expect(description).toContain("add_to_backlink_cart");
+    expect(description).toContain("offerId");
+    expect(description).toContain("url");
+    expect(description).toMatch(/\byes\b|agree|approv|confirm/i);
+  });
+
+  it.each([
+    [402, "plan_limit_exceeded", "The workspace that pays for this project has a lapsed subscription."],
+    [403, "insufficient_scope", "This key may only read this project."],
+    [404, "not_found", "No project with this identifier exists."],
+    [422, "not_available", "Topical portals are not available for this account."],
+    [429, "rate_limited", "Too many requests for this API key."],
+    [503, "service_unavailable", "Topical portals are unavailable right now."],
+  ])("passes the API's reason on for a %i answer", async (status, code, message) => {
+    const { call } = await connectedTo(status, { error: { code, message } });
+
+    const result = await call("list_topical_portals", { projectId: "p1" });
 
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result.content)).toContain(message);
