@@ -19,6 +19,7 @@ import { registerGoogleTools } from "./tools/google.js";
 import { registerIntegrationTools } from "./tools/integrations.js";
 import { registerTrafficTools } from "./tools/traffic.js";
 import { SOURCES_WIDGET, registerSourceTools } from "./tools/evidence.js";
+import { registerSourceInsightTools } from "./tools/source-insights.js";
 import { PROMPTS_WIDGET, registerPromptTools } from "./tools/prompts.js";
 import { registerProductTools } from "./tools/products.js";
 import { registerProjectTools } from "./tools/projects.js";
@@ -88,6 +89,7 @@ export function createMcpServer(context: ToolContext): McpServer {
     "The domains the assistants cite on a project's prompts, ranked by share of citations"
   );
   registerSourceTools(server, context);
+  registerSourceInsightTools(server, context);
   registerBacklinkCartTools(server, context);
 
   registerWidget(

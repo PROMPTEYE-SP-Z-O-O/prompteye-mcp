@@ -43,6 +43,8 @@ export function createLiveClient(api: PromptEyeApi): PromptEyeClient {
     reportMissingCapability: (input) => api.feedback.create(input),
     listSources: (projectId, query) => api.sources.list(projectId, query),
     listSourcePages: (projectId, query) => api.sources.listPages(projectId, query),
+    listSourceTypes: (projectId, query) => api.sourceTypes.list(projectId, query),
+    listTrackedContents: (projectId, query) => api.trackedContents.list(projectId, query),
     getBacklinkCart: (projectId) => api.backlinkCart.get(projectId),
     addToBacklinkCart: (projectId, items) => api.backlinkCart.addItems(projectId, items),
     removeFromBacklinkCart: (projectId, ref) => api.backlinkCart.removeItem(projectId, ref),
