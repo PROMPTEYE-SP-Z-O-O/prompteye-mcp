@@ -55,10 +55,12 @@ import {
   SearchPagePageSchema,
   SearchQueryPageSchema,
   SearchSummarySchema,
+  SourceTypePageSchema,
   SuggestionRunAvailabilitySchema,
   SuggestionRunSchema,
   TopicalMapListSchema,
   TopicalMapSchema,
+  TrackedContentPageSchema,
   TrafficCountPageSchema,
   TrafficCrawlHealthSchema,
   TrafficCrawlPageSchema,
@@ -74,6 +76,8 @@ import {
   type AnalyticsSource,
   type AnalyticsSummary,
   type AddBacklinkCartItemsResult,
+  type SourceTypePage,
+  type TrackedContent,
   type Audit,
   type BacklinkCart,
   type BacklinkCartItemRef,
@@ -357,6 +361,29 @@ export class SourcesResource {
 
   listPages(projectId: string, params: RankingParams = {}, options?: RequestOptions): Promise<Page<CitedPage>> {
     return this.http.get(`${projectPath(projectId)}/sources/pages`, CitedPagePageSchema, {
+      ...options,
+      query: params,
+    });
+  }
+}
+
+export type SourceTypeParams = DateRange & Pagination & { model?: string };
+
+export class SourceTypesResource {
+  constructor(private readonly http: HttpClient) {}
+
+  /** `GET /v1/projects/{projectId}/source-types` — the kinds of sites the assistants cited, per day, with totals for the whole period. */
+  list(projectId: string, params: SourceTypeParams = {}, options?: RequestOptions): Promise<SourceTypePage> {
+    return this.http.get(`${projectPath(projectId)}/source-types`, SourceTypePageSchema, { ...options, query: params });
+  }
+}
+
+export class TrackedContentsResource {
+  constructor(private readonly http: HttpClient) {}
+
+  /** `GET /v1/projects/{projectId}/tracked-contents` — the publications the project follows, oldest first. */
+  list(projectId: string, params: Pagination = {}, options?: RequestOptions): Promise<Page<TrackedContent>> {
+    return this.http.get(`${projectPath(projectId)}/tracked-contents`, TrackedContentPageSchema, {
       ...options,
       query: params,
     });

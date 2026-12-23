@@ -1104,6 +1104,55 @@ describe("PromptEyeApi", () => {
     });
   });
 
+  describe("source types and tracked contents", () => {
+    const sourceTypes = {
+      data: [{ day: "2026-09-01", model: "gpt", sourceType: "news_media", ownDomain: false, links: 3 }],
+      totals: [{ sourceType: "news_media", links: 3, share: 100 }],
+      coverage: 0.5,
+      nextCursor: "c2",
+    };
+    const tracked = { url: "https://news.example/post", title: "Acme in the news", sourceType: "news_media", sponsored: true };
+
+    it("reads the source types of a project with the period, assistant and page", async () => {
+      const { api, calls } = stubFetch(json(200, sourceTypes));
+
+      await expect(
+        api.sourceTypes.list("a/b", { startDate: "2026-09-01", endDate: "2026-09-30", model: "gpt", limit: 500, cursor: "c1" })
+      ).resolves.toEqual(sourceTypes);
+
+      expect(calls[0].url).toBe(
+        `${BASE_URL}/v1/projects/a%2Fb/source-types?startDate=2026-09-01&endDate=2026-09-30&model=gpt&limit=500&cursor=c1`
+      );
+      expect(calls[0].init.method).toBe("GET");
+    });
+
+    it("keeps a source type added later", async () => {
+      const later = { ...sourceTypes, totals: [{ sourceType: "podcast", links: 3, share: 100 }] };
+      const { api } = stubFetch(json(200, later));
+
+      await expect(api.sourceTypes.list("p1")).resolves.toEqual(later);
+    });
+
+    it("rejects source types without totals", async () => {
+      const { data, coverage, nextCursor } = sourceTypes;
+      const { api } = stubFetch(json(200, { data, coverage, nextCursor }));
+
+      await expect(api.sourceTypes.list("p1")).rejects.toBeInstanceOf(ZodError);
+    });
+
+    it("reads one page of the tracked contents of a project", async () => {
+      const { api, calls } = stubFetch(json(200, { data: [tracked], nextCursor: null }));
+
+      await expect(api.trackedContents.list("a/b", { limit: 200, cursor: "c1" })).resolves.toEqual({
+        data: [tracked],
+        nextCursor: null,
+      });
+
+      expect(calls[0].url).toBe(`${BASE_URL}/v1/projects/a%2Fb/tracked-contents?limit=200&cursor=c1`);
+      expect(calls[0].init.method).toBe("GET");
+    });
+  });
+
   describe("source pages", () => {
     it("ranks the cited pages of one assistant", async () => {
       const page = { url: "https://example.com/pricing", domain: "example.com", sourceOccurrences: 7, share: 3.84615, ownDomain: false };
