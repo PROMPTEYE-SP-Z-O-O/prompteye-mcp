@@ -150,6 +150,26 @@ const textOf = (result: Awaited<ReturnType<Client["callTool"]>>): string =>
     .map((item) => item.text ?? "")
     .join("\n");
 
+describe("widget fonts", () => {
+  it("serves a font to the opaque-origin frame even when origins are restricted, and refuses an unknown one", async () => {
+    const api = await listen(createServer(stubApi));
+    const app = await startApp(api.url, { allowedOrigins: ["https://app.example"] }).listening;
+
+    try {
+      const font = await fetch(`${app.url}/fonts/geist-latin.woff2`, { headers: { Origin: "null" } });
+      const unknown = await fetch(`${app.url}/fonts/nope.woff2`);
+
+      expect(font.status).toBe(200);
+      expect(font.headers.get("content-type")).toBe("font/woff2");
+      expect(font.headers.get("access-control-allow-origin")).toBe("*");
+      expect(unknown.status).toBe(404);
+    } finally {
+      await app.close();
+      await api.close();
+    }
+  });
+});
+
 describe("createHttpApp", () => {
   let api: Listening;
   let app: Listening;

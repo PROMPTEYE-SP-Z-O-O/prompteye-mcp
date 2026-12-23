@@ -1,5 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
+import { widgetMeta, widgetUri } from "../widgets.js";
 import { BacklinkCartCheckResponseSchema } from "../schemas/prompteye.js";
 import {
   PublicAddBacklinkCartItemsResponseSchema,
@@ -12,6 +14,8 @@ import { BACKLINK_BUYING_STEPS, BACKLINK_CONTENT_PROBLEMS } from "./glossary.js"
 import { DELETES, READ_ONLY, REPLACES, handled, ok, type ToolContext } from "./result.js";
 import { projectIdShape } from "./project-id.js";
 
+export const CART_WIDGET = "cart";
+
 const MAX_CART_ITEMS = 100;
 
 const NOTHING_BOUGHT =
@@ -23,7 +27,8 @@ const CART_LINK =
   "online ordering is off: do not send the user to pay, `cartUrl` is then only for viewing the cart.";
 
 export function registerBacklinkCartTools(server: McpServer, { client }: ToolContext): void {
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_backlink_cart",
     {
       title: "Get the backlink cart",
@@ -36,6 +41,7 @@ export function registerBacklinkCartTools(server: McpServer, { client }: ToolCon
       annotations: READ_ONLY,
       inputSchema: { ...projectIdShape },
       outputSchema: { data: PublicBacklinkCartSchema },
+      _meta: widgetMeta(widgetUri(CART_WIDGET), "Reading the cart…", "Read the cart"),
     },
     async ({ projectId }) =>
       handled(async () => {

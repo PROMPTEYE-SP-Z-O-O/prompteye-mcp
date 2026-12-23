@@ -52,6 +52,8 @@ async function getPrompt(prompt: PromptDetail): Promise<CallToolResult> {
   return (await mcp.callTool({ name: "get_prompt", arguments: { projectId: PROJECT.id, promptId: prompt.id } })) as CallToolResult;
 }
 
+const answered = (prompt: PromptDetail) => ({ ...prompt, projectName: PROJECT.name, brand: PROJECT.brand });
+
 describe("get_prompt passes aiTraffic through as the API returns it", () => {
   it.each([
     ["never measured", { aiTraffic: null, aiTrafficMeasuredAt: null }],
@@ -64,8 +66,8 @@ describe("get_prompt passes aiTraffic through as the API returns it", () => {
     const result = await getPrompt(prompt);
 
     expect(result.isError).toBeFalsy();
-    expect(result.structuredContent).toEqual(prompt);
-    expect(result.content).toEqual([{ type: "text", text: JSON.stringify(prompt) }]);
+    expect(result.structuredContent).toEqual(answered(prompt));
+    expect(result.content).toEqual([{ type: "text", text: JSON.stringify(answered(prompt)) }]);
   });
 
   it("passes on how the figure was obtained and the phrases it was measured with", async () => {
@@ -83,7 +85,7 @@ describe("get_prompt passes aiTraffic through as the API returns it", () => {
     const result = await getPrompt(prompt);
 
     expect(result.isError).toBeFalsy();
-    expect(result.structuredContent).toEqual(prompt);
+    expect(result.structuredContent).toEqual(answered(prompt));
   });
 
   it("accepts an API that does not report aiTrafficMeasuredAt yet", async () => {
@@ -93,6 +95,6 @@ describe("get_prompt passes aiTraffic through as the API returns it", () => {
     const result = await getPrompt(prompt);
 
     expect(result.isError).toBeFalsy();
-    expect(result.structuredContent).toEqual(prompt);
+    expect(result.structuredContent).toEqual(answered(prompt));
   });
 });
