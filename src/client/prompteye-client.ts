@@ -91,6 +91,9 @@ import type {
   Workspace,
   SourceTypePage,
   TrackedContent,
+  BacklinkCartCheck,
+  Purchase,
+  TopicalPortal,
 } from "../schemas/prompteye.js";
 
 export type PageQuery = { limit?: number; cursor?: string };
@@ -253,7 +256,11 @@ export interface PromptEyeClient {
   listSourceTypes(projectId: string, query: SourceTypeQuery): Promise<SourceTypePage>;
   listTrackedContents(projectId: string, query: PageQuery): Promise<Page<TrackedContent>>;
 
+  listTopicalPortals(projectId: string, query: PageQuery): Promise<Page<TopicalPortal>>;
+
   getBacklinkCart(projectId: string): Promise<{ data: BacklinkCart }>;
+  checkBacklinkCart(projectId: string): Promise<{ data: BacklinkCartCheck }>;
+  listPurchases(projectId: string, query: Pick<PageQuery, "cursor">): Promise<Page<Purchase>>;
   addToBacklinkCart(projectId: string, items: BacklinkCartItemRequest[]): Promise<AddBacklinkCartItemsResult>;
   removeFromBacklinkCart(projectId: string, ref: BacklinkCartItemRef): Promise<{ data: BacklinkCart }>;
 

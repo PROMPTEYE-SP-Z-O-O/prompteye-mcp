@@ -4,6 +4,9 @@ import {
   AcceptedPromptSuggestionSchema,
   AddBacklinkCartItemsResponseSchema,
   BacklinkCartResponseSchema,
+  BacklinkCartCheckResponseSchema,
+  PurchasePageSchema,
+  TopicalPortalPageSchema,
   AccountSchema,
   AiSearchSummarySchema,
   AnalyticsPagePageSchema,
@@ -78,6 +81,9 @@ import {
   type AddBacklinkCartItemsResult,
   type SourceTypePage,
   type TrackedContent,
+  type BacklinkCartCheck,
+  type Purchase,
+  type TopicalPortal,
   type Audit,
   type BacklinkCart,
   type BacklinkCartItemRef,
@@ -391,12 +397,42 @@ export class TrackedContentsResource {
   }
 }
 
+export type TopicalPortalParams = Pagination;
+
+export class TopicalPortalsResource {
+  constructor(private readonly http: HttpClient) {}
+
+  /** `GET /v1/projects/{projectId}/topical-portals` — portals matched to the topics of the project's website, the closest first. */
+  list(projectId: string, params: TopicalPortalParams = {}, options?: RequestOptions): Promise<Page<TopicalPortal>> {
+    return this.http.get(`${projectPath(projectId)}/topical-portals`, TopicalPortalPageSchema, {
+      ...options,
+      query: params,
+    });
+  }
+}
+
+export type PurchaseParams = Pick<Pagination, "cursor">;
+
+export class PurchasesResource {
+  constructor(private readonly http: HttpClient) {}
+
+  /** `GET /v1/projects/{projectId}/purchases` — the backlink orders of the project, newest first. */
+  list(projectId: string, params: PurchaseParams = {}, options?: RequestOptions): Promise<Page<Purchase>> {
+    return this.http.get(`${projectPath(projectId)}/purchases`, PurchasePageSchema, { ...options, query: params });
+  }
+}
+
 export class BacklinkCartResource {
   constructor(private readonly http: HttpClient) {}
 
   /** `GET /v1/projects/{projectId}/backlink-cart` — the placements picked for the project, with totals and the link to the cart in the app. */
   get(projectId: string, options?: RequestOptions): Promise<{ data: BacklinkCart }> {
     return this.http.get(`${projectPath(projectId)}/backlink-cart`, BacklinkCartResponseSchema, options);
+  }
+
+  /** `GET /v1/projects/{projectId}/backlink-cart/check` — whether the saved cart can be paid, and what to fix. */
+  check(projectId: string, options?: RequestOptions): Promise<{ data: BacklinkCartCheck }> {
+    return this.http.get(`${projectPath(projectId)}/backlink-cart/check`, BacklinkCartCheckResponseSchema, options);
   }
 
   /** `POST /v1/projects/{projectId}/backlink-cart/items` — adds placements by reference, optionally with content; unknown offers come back as `rejected`, unsaved content as `contentProblems`. */

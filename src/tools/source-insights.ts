@@ -1,11 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { DEFAULT_LIMIT, dateRangeShape, modelFilterShape, paginationShape } from "../schemas/common.js";
-import { SourceTypePageSchema, TrackedContentPageSchema } from "../schemas/prompteye.js";
+import { SourceTypePageSchema, TopicalPortalPageSchema, TrackedContentPageSchema } from "../schemas/prompteye.js";
 import { READ_ONLY, handled, ok, type ToolContext } from "./result.js";
 import { projectIdShape } from "./project-id.js";
 
 const MAX_SOURCE_TYPE_LIMIT = 500;
+const MAX_TOPICAL_PORTAL_LIMIT = 100;
 
 export function registerSourceInsightTools(server: McpServer, { client }: ToolContext): void {
   server.registerTool(
@@ -59,5 +60,34 @@ export function registerSourceInsightTools(server: McpServer, { client }: ToolCo
       outputSchema: TrackedContentPageSchema.shape,
     },
     async ({ projectId, ...args }) => handled(async () => ok(await client.listTrackedContents(projectId, args)))
+  );
+
+  server.registerTool(
+    "list_topical_portals",
+    {
+      title: "List topical portals for the project's site",
+      description:
+        "Portals where a sponsored article could be published, matched to the topics of the project's website, " +
+        "the closest match first. A portal need not be cited by any assistant yet, so this is a second source of " +
+        "offers next to list_sources. `matchPercent` is relative to the best portal of the list, which has 100. " +
+        "`priceFrom` is indicative; the price to pay is the `price` of an entry in `offers`. Prices are without " +
+        "VAT. The list holds at most 300 portals.\n\n" +
+        "Show the user the portals, offers and prices, and only after they agree pass the chosen `offerId` and " +
+        "that portal's `url` to add_to_backlink_cart.",
+      annotations: READ_ONLY,
+      inputSchema: {
+        ...projectIdShape,
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_TOPICAL_PORTAL_LIMIT)
+          .optional()
+          .describe(`How many portals to return, at most ${MAX_TOPICAL_PORTAL_LIMIT}. Defaults to ${DEFAULT_LIMIT}.`),
+        cursor: paginationShape.cursor,
+      },
+      outputSchema: TopicalPortalPageSchema.shape,
+    },
+    async ({ projectId, ...args }) => handled(async () => ok(await client.listTopicalPortals(projectId, args)))
   );
 }

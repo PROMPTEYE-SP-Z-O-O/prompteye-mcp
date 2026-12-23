@@ -15,7 +15,7 @@ its own key, so one hosted server serves many users (see [Hosted / HTTP mode](#h
 
 ## Knowing what to do with it
 
-"I connected it — now what?" is the first question a user asks, and a list of sixteen tools does
+"I connected it — now what?" is the first question a user asks, and a long list of tools does
 not answer it. Three things answer it instead:
 
 - **Server instructions** (`src/instructions.ts`) reach the host at connection time, before any
@@ -72,9 +72,12 @@ Every one of these calls the PromptEye API.
 | `list_sources` | `GET /v1/projects/{projectId}/sources` |
 | `get_source_types_over_time` | `GET /v1/projects/{projectId}/source-types` |
 | `list_tracked_contents` | `GET /v1/projects/{projectId}/tracked-contents` |
+| `list_topical_portals` | `GET /v1/projects/{projectId}/topical-portals` |
 | `get_backlink_cart` | `GET /v1/projects/{projectId}/backlink-cart` |
 | `add_to_backlink_cart` | `POST /v1/projects/{projectId}/backlink-cart/items` |
 | `remove_from_backlink_cart` | `DELETE /v1/projects/{projectId}/backlink-cart/items` |
+| `check_backlink_cart` | `GET /v1/projects/{projectId}/backlink-cart/check` |
+| `list_purchases` | `GET /v1/projects/{projectId}/purchases` |
 | `get_prompt_answers` | `GET /v1/projects/{projectId}/answers` |
 | `list_source_pages` | `GET /v1/projects/{projectId}/sources/pages` |
 | `list_competitors` | `GET /v1/projects/{projectId}/competitors` |
@@ -192,8 +195,9 @@ Following citations is done in the PromptEye app under [Content](https://app.pro
 The assistant fills the project's backlink cart and the user checks it and pays once in the
 PromptEye app; the server never pays. The order of work is:
 
-1. `list_sources` with `includeOffers=true`. Only `sponsoredArticle` and `linkInsert` offers can be
-   ordered; mentions cannot.
+1. `list_sources` with `includeOffers=true`, or `list_topical_portals` for portals matched to the
+   topics of the project's website. Only `sponsoredArticle` and `linkInsert` offers can be ordered;
+   mentions cannot.
 2. For each sponsored article, pick an article from `list_articles` whose status is `ready`,
    `published` or `tracked`, and confirm it with `get_article`. A `draft` has to be approved in
    the app first. Use a different article for each placement unless the user asks otherwise. For
@@ -204,8 +208,16 @@ PromptEye app; the server never pays. The order of work is:
    `get_article` check is not consent. Ask before replacing content already saved on a line.
 5. `add_to_backlink_cart` with each line's `content`: `{type: "sponsoredArticle", articleId}` or
    `{type: "linkInsert", targetUrl}`.
-6. `get_backlink_cart`: compare each line's price, type and content with what was agreed, tell the
-   user about any difference, then give them `cartUrl`.
+6. `get_backlink_cart`: compare each line's price, type and content with what was agreed and tell
+   the user about any difference.
+7. `check_backlink_cart`, which checks only the saved content: fix what you can, asking for a new
+   yes before removing a line (the cart is shared, it may be a colleague's) or changing an offer,
+   article or target page, then check once more. Tell the user any problem only they can fix in the
+   app, such as a missing disclaimer or an article not approved. A 422 means online ordering is off:
+   do not retry, tell the user the cart cannot be paid online for now and do not send them to pay;
+   `cartUrl` is then only for viewing the cart.
+8. Otherwise give the user `cartUrl`, where they check the cart and pay.
+9. After the user has paid, `list_purchases` reads the status of the order.
 
 A sponsored article also needs the project's advertising disclaimer. Content the API did not save
 comes back in `contentProblems`: `ARTICLE_NOT_FOUND` (pick an article of this project),

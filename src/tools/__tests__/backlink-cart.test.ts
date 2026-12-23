@@ -1,7 +1,11 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { PromptEyeApiError } from "../../api/errors.js";
+import { PromptEyeApi, type FetchLike } from "../../api/index.js";
+import { createLiveClient } from "../../client/live-client.js";
+import { createMcpServer } from "../../server.js";
 import type { PromptEyeClient } from "../../client/prompteye-client.js";
 import { registerBacklinkCartTools } from "../backlink-cart.js";
 
@@ -276,5 +280,172 @@ describe("backlink cart tools", () => {
     expect(annotations("add_to_backlink_cart")?.idempotentHint).toBe(true);
     expect(annotations("remove_from_backlink_cart")?.readOnlyHint).toBe(false);
     expect(annotations("remove_from_backlink_cart")?.destructiveHint).toBe(true);
+  });
+});
+
+const BASE_URL = "https://api.example";
+
+const CHECK_PROBLEM = {
+  offerId: "a-5310",
+  url: "https://blog.example/guide",
+  code: "CONTENT_MISSING",
+  message: "The line has no content yet. Add an article or a target URL.",
+};
+
+const LINK_LIMIT_PROBLEM = {
+  offerId: "b-4821",
+  url: "https://news.example/post",
+  code: "TOO_MANY_LINKS",
+  limit: 2,
+  message: "The offer does not allow the link to be added.",
+};
+
+const NOT_READY = { data: { readyToPay: false, problems: [CHECK_PROBLEM, LINK_LIMIT_PROBLEM], cartUrl: CART_URL } };
+
+const READY = { data: { readyToPay: true, problems: [], cartUrl: CART_URL } };
+
+async function connectedToApi(status: number, body: unknown, headers: Record<string, string> = {}) {
+  const urls: string[] = [];
+  const methods: string[] = [];
+  const fetch: FetchLike = async (url, init) => {
+    urls.push(url);
+    methods.push(init.method ?? "GET");
+    return new Response(JSON.stringify(body), { status, headers });
+  };
+  const server = createMcpServer({
+    client: createLiveClient(new PromptEyeApi({ token: "pe_live_test_token", baseUrl: BASE_URL, fetch })),
+    baseUrl: BASE_URL,
+  });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "test-client", version: "0.0.0" });
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  const { tools } = await client.listTools();
+
+  const check = async (args: Record<string, unknown>) =>
+    (await client.callTool({ name: "check_backlink_cart", arguments: args })) as CallToolResult;
+  const checkTool = () => {
+    const tool = tools.find((candidate) => candidate.name === "check_backlink_cart");
+    expect(tool?.name).toBe("check_backlink_cart");
+    return tool!;
+  };
+
+  return { check, checkTool, urls, methods };
+}
+
+describe("check_backlink_cart", () => {
+  it("reads the check of the project's cart and answers every problem and the cartUrl", async () => {
+    const { check, urls, methods } = await connectedToApi(200, NOT_READY);
+
+    const result = await check({ projectId: "a/b" });
+
+    expect(result.isError).toBeFalsy();
+    expect(urls).toEqual([`${BASE_URL}/v1/projects/a%2Fb/backlink-cart/check`]);
+    expect(methods).toEqual(["GET"]);
+    expect(result.structuredContent).toEqual(NOT_READY);
+    expect(result.content).toEqual([{ type: "text", text: JSON.stringify(NOT_READY) }]);
+  });
+
+  it("answers a cart that is ready to pay with no problems and the cartUrl", async () => {
+    const { check } = await connectedToApi(200, READY);
+
+    const result = await check({ projectId: "p1" });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual(READY);
+  });
+
+  it("answers a problem code added later", async () => {
+    const later = { data: { ...NOT_READY.data, problems: [{ ...CHECK_PROBLEM, code: "PUBLISHER_ON_HOLIDAY" }] } };
+    const { check } = await connectedToApi(200, later);
+
+    const result = await check({ projectId: "p1" });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual(later);
+  });
+
+  it("drops a supplier field the API might send with a problem", async () => {
+    const problems = [{ ...CHECK_PROBLEM, provider: "whitepress" }];
+    const { check } = await connectedToApi(200, { data: { ...NOT_READY.data, problems } });
+
+    const result = await check({ projectId: "p1" });
+
+    expect(result.isError).toBeFalsy();
+    expect(JSON.stringify(result)).not.toMatch(/provider|whitepress/i);
+  });
+
+  it("refuses a call that names no project without calling the API", async () => {
+    const { check, checkTool, urls } = await connectedToApi(200, READY);
+    checkTool();
+
+    const result = await check({});
+
+    expect(result.isError).toBe(true);
+    expect(urls).toEqual([]);
+  });
+
+  it("is read-only", async () => {
+    const { checkTool } = await connectedToApi(200, READY);
+
+    expect(checkTool().annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+  });
+
+  it("advertises readiness, the problems with code, limit and message, and the cartUrl, without a provider", async () => {
+    const { checkTool } = await connectedToApi(200, READY);
+
+    const schema = checkTool().outputSchema;
+
+    expect(schema?.properties).toMatchObject({
+      data: {
+        required: expect.arrayContaining(["readyToPay", "problems", "cartUrl"]),
+        properties: {
+          problems: {
+            items: {
+              required: expect.arrayContaining(["offerId", "url", "code", "message"]),
+              properties: { limit: { type: "number" } },
+            },
+          },
+        },
+      },
+    });
+    expect(JSON.stringify(schema)).not.toMatch(/"provider"/);
+  });
+
+  it("says that the user pays in the app, the assistant never pays and only saved content is checked", async () => {
+    const { checkTool } = await connectedToApi(200, READY);
+
+    const { description = "" } = checkTool();
+
+    expect(description).toContain("readyToPay");
+    expect(description).toContain("cartUrl");
+    expect(description).toMatch(/user[^.]*pays?\b/i);
+    expect(description).toMatch(/never pay|you (do not|cannot|can't) pay|pays? nothing|charges nothing/i);
+    expect(description).toMatch(/\bsaved\b/i);
+    expect(description).not.toMatch(/linkhouse|whitepress|provider/i);
+  });
+
+  it.each([
+    [402, "plan_limit_exceeded", "The workspace that pays for this project has a lapsed subscription."],
+    [403, "insufficient_scope", "This key may only read this project."],
+    [404, "not_found", "No project with this identifier exists."],
+    [422, "not_available", "Online ordering is off: the cart cannot be checked or paid."],
+    [429, "rate_limited", "Too many checks of this backlink cart."],
+    [503, "service_unavailable", "The purchase service is unavailable."],
+  ])("passes the API's reason on for a %i answer", async (status, code, message) => {
+    const { check } = await connectedToApi(status, { error: { code, message } });
+
+    const result = await check({ projectId: "p1" });
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain(message);
+  });
+
+  it("says how long to wait when the check is rate limited", async () => {
+    const body = { error: { code: "rate_limited", message: "Too many checks of this backlink cart." } };
+    const { check } = await connectedToApi(429, body, { "Retry-After": "30" });
+
+    const result = await check({ projectId: "p1" });
+
+    expect(JSON.stringify(result.content)).toContain("Retry after 30 s.");
   });
 });

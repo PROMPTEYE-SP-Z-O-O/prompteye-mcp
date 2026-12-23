@@ -1268,6 +1268,78 @@ describe("PromptEyeApi", () => {
     });
   });
 
+  describe("topical portals, cart check and purchases", () => {
+    const offer = {
+      offerId: "a-4821",
+      type: "sponsoredArticle",
+      scope: "portal",
+      price: 450,
+      currency: "PLN",
+      isFollow: true,
+      isPermanent: false,
+    };
+    const portal = {
+      domain: "portal.example",
+      url: "https://portal.example",
+      matchPercent: null,
+      priceFrom: null,
+      currency: "PLN",
+      offers: [offer],
+    };
+    const check = {
+      data: {
+        readyToPay: false,
+        problems: [{ offerId: "a-4821", url: "https://portal.example", code: "SOMETHING_NEW", message: "Fix it." }],
+        cartUrl: "https://app.prompteye.com/project/p1/backlink-cart",
+      },
+    };
+    const item = { id: "i1", domain: null, url: "https://news.example/post", type: "sponsoredArticle", status: "on_hold" };
+    const purchase = {
+      id: "o1",
+      createdAt: "2026-12-01T10:00:00.000Z",
+      currency: "PLN",
+      amountNet: 100,
+      status: "disputed",
+      items: [item],
+    };
+
+    it("reads one page of the topical portals of a project", async () => {
+      const page = { data: [portal], nextCursor: "c2" };
+      const { api, calls } = stubFetch(json(200, page));
+
+      await expect(api.topicalPortals.list("a/b", { limit: 100, cursor: "c1" })).resolves.toEqual(page);
+
+      expect(calls[0].url).toBe(`${BASE_URL}/v1/projects/a%2Fb/topical-portals?limit=100&cursor=c1`);
+      expect(calls[0].init.method).toBe("GET");
+    });
+
+    it("reads the check of a cart, keeping a problem code added later", async () => {
+      const { api, calls } = stubFetch(json(200, check));
+
+      await expect(api.backlinkCart.check("a/b")).resolves.toEqual(check);
+
+      expect(calls[0].url).toBe(`${BASE_URL}/v1/projects/a%2Fb/backlink-cart/check`);
+      expect(calls[0].init.method).toBe("GET");
+    });
+
+    it("rejects a cart check without readyToPay", async () => {
+      const { problems, cartUrl } = check.data;
+      const { api } = stubFetch(json(200, { data: { problems, cartUrl } }));
+
+      await expect(api.backlinkCart.check("p1")).rejects.toBeInstanceOf(ZodError);
+    });
+
+    it("reads one page of purchases, keeping statuses added later", async () => {
+      const page = { data: [purchase], nextCursor: null };
+      const { api, calls } = stubFetch(json(200, page));
+
+      await expect(api.purchases.list("a/b", { cursor: "c1" })).resolves.toEqual(page);
+
+      expect(calls[0].url).toBe(`${BASE_URL}/v1/projects/a%2Fb/purchases?cursor=c1`);
+      expect(calls[0].init.method).toBe("GET");
+    });
+  });
+
   describe("source pages", () => {
     it("ranks the cited pages of one assistant", async () => {
       const page = { url: "https://example.com/pricing", domain: "example.com", sourceOccurrences: 7, share: 3.84615, ownDomain: false };

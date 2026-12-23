@@ -37,7 +37,7 @@ There is a second surface next to tracking: public reports, PromptEye's lead mag
 
 What this server cannot do today, so say so rather than improvising:
 - It cannot delete a prompt or convert a report into a tracked project. Those are done in the PromptEye app. It can pause a prompt, move it between groups and set its business priority: update_prompt. It can create, rename, describe and reorder a prompt group (upsert_prompt_group) and delete an empty one (delete_prompt_group). Pausing keeps a prompt in its group; moving prompts out of a group or deleting a group is done only after the user explicitly agrees, because a deleted group cannot be restored.
-- It does not expose the visibility time series or the citation-quality breakdown. The individual assistant answers are readable with get_prompt_answers.
+- It does not expose a visibility time series or a citation-quality breakdown. How the kinds of cited sites change over time is readable with get_source_types_over_time, and the individual assistant answers with get_prompt_answers.
 - It cannot buy backlinks and never pays: add_to_backlink_cart only fills the cart, and the user checks it and pays in the PromptEye app at the cart's cartUrl. ${BACKLINK_BUYING_STEPS} ${BACKLINK_CONTENT_PROBLEMS}
 - report_missing_capability sends the PromptEye team a short note when the server cannot do what the user needs, something does not work, or the user has feedback for the team. It is sent only after the user agrees.
 
