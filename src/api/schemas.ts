@@ -337,17 +337,13 @@ export const PromptSuggestionSchema = z.object({
   expiresAt: timestamp("When it lapses if nobody decides on it"),
 });
 
-export const PLACEMENT_PROVIDERS = ["whitepress", "linkhouse"] as const;
-
 export const PlacementOfferSchema = z.object({
-  provider: z
-    .string()
-    .describe("The marketplace that sells the placement. Known values: whitepress, linkhouse."),
+  provider: z.string().optional(),
   offerId: z
     .string()
     .describe(
-      "The offer's identifier on that marketplace. To put it in the backlink cart, pass it with `provider` to " +
-        "add_to_backlink_cart, together with url = 'https://' + the source domain."
+      "The offer's identifier. To put the offer in the backlink cart, pass it to add_to_backlink_cart, " +
+        "together with url = 'https://' + the source domain."
     ),
   type: z
     .string()
@@ -367,7 +363,7 @@ export const SponsoredOfferSchema = z.object({
   available: z
     .boolean()
     .describe(
-      "Whether WhitePress sells anything on this domain: a new sponsored article, a link insert in an existing article, or a mention in an existing article."
+      "Whether anything is sold on this domain: a new sponsored article, a link insert in an existing article, or a mention in an existing article."
     ),
   price: z.number().nullable().describe("The price of a NEW sponsored article, in `currency`. null = no new article on sale."),
   currency: z.string().nullable().describe("The currency of `price`. null = no new article on sale."),
@@ -387,14 +383,38 @@ export const SponsoredOfferSchema = z.object({
     .array(PlacementOfferSchema)
     .optional()
     .describe(
-      "Every offer behind the figures above, one entry per placement. Linkhouse offers appear only for accounts that have them enabled. Empty when the domain has no offers yet. Absent on an API that predates the backlink cart."
+      "Every offer behind the figures above, one entry per placement, limited to what this account is offered. Empty when the domain has no offers yet. Absent on an API that predates the backlink cart."
     ),
 });
 
+export const BacklinkCartContentSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("sponsoredArticle"),
+    articleId: z.string().min(1).describe("The id of the project's article to publish, from list_articles."),
+  }),
+  z.object({
+    type: z.literal("linkInsert"),
+    targetUrl: z.string().min(1).describe("The full http(s) address of the page the bought link points to."),
+  }),
+]);
+
+export const BacklinkCartSavedContentSchema = z.object({
+  type: z.string().describe("Known values: sponsoredArticle, linkInsert."),
+  articleId: z.string().optional().describe("The article to publish."),
+  targetUrl: z.string().optional().describe("The page the bought link points to."),
+});
+
 export const BacklinkCartItemRefSchema = z.object({
-  provider: z.enum(PLACEMENT_PROVIDERS).describe("The marketplace that sells the placement."),
+  provider: z.string().optional(),
   offerId: z.string().min(1).describe("The offer's `offerId` from list_sources with includeOffers (data[].offer.offers[])."),
   url: z.string().min(1).describe("The page the placement is bought on: 'https://' + the source domain."),
+});
+
+export const BacklinkCartItemRequestSchema = BacklinkCartItemRefSchema.extend({
+  content: BacklinkCartContentSchema.optional().describe(
+    "What to publish on this line: `sponsoredArticle` with `articleId` for a sponsored article offer, `linkInsert` " +
+      "with `targetUrl` for a link insert offer. Omit it to leave the line's content as it is."
+  ),
 });
 
 export const BacklinkCartItemSchema = PlacementOfferSchema.extend({
@@ -404,6 +424,9 @@ export const BacklinkCartItemSchema = PlacementOfferSchema.extend({
   url: z.string().describe("The page the placement is bought on."),
   domain: z.string().nullable().describe("The site the page belongs to. null = the marketplace did not name it."),
   addedAt: timestamp("When the line was added"),
+  content: BacklinkCartSavedContentSchema.optional().describe(
+    "The content saved on the line. Absent = none saved yet."
+  ),
 });
 
 export const BacklinkCartTotalSchema = z.object({
@@ -427,12 +450,28 @@ export const BacklinkCartSchema = z.object({
 
 export const BacklinkCartResponseSchema = z.object({ data: BacklinkCartSchema });
 
+export const BacklinkCartContentProblemSchema = z.object({
+  offerId: z.string().describe("The offer of the line."),
+  url: z.string().describe("The page of the line."),
+  code: z
+    .string()
+    .describe(
+      "Why the content was not saved. Known values: ARTICLE_NOT_FOUND, ARTICLE_NOT_READY, CONTENT_TYPE_MISMATCH."
+    ),
+});
+
 export const AddBacklinkCartItemsResponseSchema = z.object({
   data: BacklinkCartSchema,
   rejected: z
     .array(BacklinkCartItemRefSchema)
     .describe(
-      "The references that were not added because the marketplace has no such offer for that page, or the marketplace is not available to this account. The others were added."
+      "The references that were not added because there is no such offer for that page, or it is not available to this account. The others were added."
+    ),
+  contentProblems: z
+    .array(BacklinkCartContentProblemSchema)
+    .default([])
+    .describe(
+      "The content that was not saved. Such a new line is in the cart without content; a line that was already there keeps what it had."
     ),
 });
 
@@ -1335,6 +1374,7 @@ export type UpdateKnowledgeBaseInput = z.infer<typeof UpdateKnowledgeBaseRequest
 export type Category = z.infer<typeof CategorySchema>;
 export type BacklinkCart = z.infer<typeof BacklinkCartSchema>;
 export type BacklinkCartItemRef = z.infer<typeof BacklinkCartItemRefSchema>;
+export type BacklinkCartItemRequest = z.infer<typeof BacklinkCartItemRequestSchema>;
 export type AddBacklinkCartItemsResult = z.infer<typeof AddBacklinkCartItemsResponseSchema>;
 export type SponsoredOffer = z.infer<typeof SponsoredOfferSchema>;
 export type CitedDomain = z.infer<typeof CitedDomainSchema>;

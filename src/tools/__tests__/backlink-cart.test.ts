@@ -7,8 +7,7 @@ import { registerBacklinkCartTools } from "../backlink-cart.js";
 
 const CART_URL = "https://app.prompteye.com/project/p1/backlink-cart";
 
-const LINE = {
-  provider: "whitepress",
+const PUBLIC_LINE = {
   offerId: "4821",
   type: "sponsoredArticle",
   scope: "portal",
@@ -21,6 +20,8 @@ const LINE = {
   addedAt: "2026-11-28T09:30:00.000Z",
 };
 
+const LINE = { provider: "whitepress", ...PUBLIC_LINE };
+
 const CART = {
   projectId: "p1",
   items: [LINE],
@@ -29,8 +30,14 @@ const CART = {
   updatedAt: "2026-11-28T09:30:00.000Z",
 };
 
-const REF = { provider: "whitepress", offerId: "4821", url: "https://news.example/post" };
-const MISSING_REF = { provider: "linkhouse", offerId: "999", url: "https://gone.example/a" };
+const PUBLIC_CART = { ...CART, items: [PUBLIC_LINE] };
+
+const REF = { offerId: "b-4821", url: "https://news.example/post" };
+const MISSING_REF = { offerId: "a-999", url: "https://gone.example/a" };
+
+const ARTICLE_CONTENT = { type: "sponsoredArticle", articleId: "art1" };
+const LINK_CONTENT = { type: "linkInsert", targetUrl: "https://acme.example/pricing" };
+const CONTENT_PROBLEM = { offerId: "b-4821", url: "https://news.example/post", code: "ARTICLE_NOT_READY" };
 
 const FULL_MESSAGE =
   "A backlink cart holds at most 100 lines. Nothing was added; remove lines or add fewer.";
@@ -56,7 +63,8 @@ const fakeClient = {
         error: { code: "plan_limit_exceeded", message: FROZEN_MESSAGE },
       });
     }
-    return { data: CART, rejected: [MISSING_REF] };
+    const contentProblems = projectId === "draft" ? [CONTENT_PROBLEM] : [];
+    return { data: CART, rejected: [MISSING_REF], contentProblems };
   },
   removeFromBacklinkCart: async (...args: unknown[]) => {
     calls.push({ method: "removeFromBacklinkCart", args });
@@ -94,7 +102,7 @@ describe("backlink cart tools", () => {
     });
 
     expect(result.isError).toBeFalsy();
-    expect(result.structuredContent).toEqual({ data: CART });
+    expect(result.structuredContent).toEqual({ data: PUBLIC_CART });
     expect(calls).toEqual([{ method: "getBacklinkCart", args: ["p1"] }]);
   });
 
@@ -108,12 +116,73 @@ describe("backlink cart tools", () => {
 
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent).toEqual({
-      data: CART,
+      data: PUBLIC_CART,
       rejected: [MISSING_REF],
+      contentProblems: [],
     });
     expect(calls).toEqual([
       { method: "addToBacklinkCart", args: ["p1", items] },
     ]);
+  });
+
+  it("add_to_backlink_cart passes each line's content to the API unchanged", async () => {
+    const client = await connectedClient();
+    const items = [
+      { ...REF, content: ARTICLE_CONTENT },
+      { ...MISSING_REF, content: LINK_CONTENT },
+    ];
+    const result = await client.callTool({
+      name: "add_to_backlink_cart",
+      arguments: { projectId: "p1", items },
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(calls).toEqual([{ method: "addToBacklinkCart", args: ["p1", items] }]);
+  });
+
+  it("add_to_backlink_cart hands 100 lines, with and without content, to the API unchanged", async () => {
+    const client = await connectedClient();
+    const contents = [ARTICLE_CONTENT, LINK_CONTENT, undefined];
+    const items = Array.from({ length: 100 }, (_, index) => {
+      const content = contents[index % contents.length];
+      return { ...REF, offerId: `b-${index}`, ...(content && { content }) };
+    });
+    const result = await client.callTool({
+      name: "add_to_backlink_cart",
+      arguments: { projectId: "p1", items },
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(calls).toStrictEqual([{ method: "addToBacklinkCart", args: ["p1", items] }]);
+  });
+
+  it("add_to_backlink_cart answers the content problems the API reports", async () => {
+    const client = await connectedClient();
+    const result = await client.callTool({
+      name: "add_to_backlink_cart",
+      arguments: { projectId: "draft", items: [{ ...REF, content: ARTICLE_CONTENT }] },
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ contentProblems: [CONTENT_PROBLEM] });
+  });
+
+  it("add_to_backlink_cart asks for the offer, page and content, not for a provider", async () => {
+    const client = await connectedClient();
+    const { tools } = await client.listTools();
+    const schema = tools.find((tool) => tool.name === "add_to_backlink_cart")?.inputSchema as unknown as {
+      properties: { items: { items: { properties: Record<string, unknown> } } };
+    };
+
+    expect(Object.keys(schema.properties.items.items.properties).sort()).toEqual(["content", "offerId", "url"]);
+  });
+
+  it("remove_from_backlink_cart does not ask for a provider", async () => {
+    const client = await connectedClient();
+    const { tools } = await client.listTools();
+    const tool = tools.find((candidate) => candidate.name === "remove_from_backlink_cart");
+
+    expect(Object.keys(tool?.inputSchema.properties ?? {}).sort()).toEqual(["offerId", "projectId", "url"]);
   });
 
   it("add_to_backlink_cart passes the API's reason on when the cart is full", async () => {
@@ -179,18 +248,7 @@ describe("backlink cart tools", () => {
     expect(calls).toEqual([{ method: "addToBacklinkCart", args: ["p1", items] }]);
   });
 
-  it("add_to_backlink_cart refuses a provider the API does not sell through", async () => {
-    const client = await connectedClient();
-    const result = await client.callTool({
-      name: "add_to_backlink_cart",
-      arguments: { projectId: "p1", items: [{ ...REF, provider: "other" }] },
-    });
-
-    expect(result.isError).toBe(true);
-    expect(calls).toEqual([]);
-  });
-
-  it("remove_from_backlink_cart hands the provider, offer and page to the API", async () => {
+  it("remove_from_backlink_cart hands the neutral offer id and page to the API", async () => {
     const client = await connectedClient();
     const result = await client.callTool({
       name: "remove_from_backlink_cart",
@@ -206,7 +264,7 @@ describe("backlink cart tools", () => {
     ]);
   });
 
-  it("annotates the read tool read-only and only the removal destructive", async () => {
+  it("annotates the read tool read-only, and adding and removing destructive and idempotent", async () => {
     const client = await connectedClient();
     const { tools } = await client.listTools();
     const annotations = (name: string) =>
@@ -214,7 +272,8 @@ describe("backlink cart tools", () => {
 
     expect(annotations("get_backlink_cart")?.readOnlyHint).toBe(true);
     expect(annotations("add_to_backlink_cart")?.readOnlyHint).toBe(false);
-    expect(annotations("add_to_backlink_cart")?.destructiveHint).toBe(false);
+    expect(annotations("add_to_backlink_cart")?.destructiveHint).toBe(true);
+    expect(annotations("add_to_backlink_cart")?.idempotentHint).toBe(true);
     expect(annotations("remove_from_backlink_cart")?.readOnlyHint).toBe(false);
     expect(annotations("remove_from_backlink_cart")?.destructiveHint).toBe(true);
   });

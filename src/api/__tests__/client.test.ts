@@ -3,6 +3,7 @@ import { PromptEyeApi } from "../client.js";
 import { PromptEyeApiError } from "../errors.js";
 import type { FetchLike } from "../http.js";
 import { toolMessageFor } from "../../client/errors.js";
+import type { BacklinkCartItemRef } from "../schemas.js";
 
 const TOKEN = "pe_live_test_token";
 const BASE_URL = "https://example.convex.site";
@@ -1022,7 +1023,7 @@ describe("PromptEyeApi", () => {
       const rejected = [{ provider: "linkhouse", offerId: "9", url: "https://gone.example/a" }];
       const { api, calls } = stubFetch(json(200, { data: cart, rejected }));
 
-      await expect(api.backlinkCart.addItems("p1", [ref])).resolves.toEqual({ data: cart, rejected });
+      await expect(api.backlinkCart.addItems("p1", [ref])).resolves.toEqual({ data: cart, rejected, contentProblems: [] });
       expect(calls[0].url).toBe(`${BASE_URL}/v1/projects/p1/backlink-cart/items`);
       expect(calls[0].init.method).toBe("POST");
       expect(JSON.parse(calls[0].init.body as string)).toEqual({ items: [ref] });
@@ -1040,6 +1041,120 @@ describe("PromptEyeApi", () => {
       expect(Object.fromEntries(url.searchParams)).toEqual(ref);
       expect(calls[0].init.method).toBe("DELETE");
       expect(calls[0].init.headers).toMatchObject({ Authorization: `Bearer ${TOKEN}` });
+    });
+
+    const neutralLine = { ...line, provider: undefined, offerId: "b-4821" };
+    const neutralCart = { ...cart, items: [neutralLine] };
+    const neutralRef = { offerId: "b-4821", url: "https://news.example/post" };
+    const articleContent = { type: "sponsoredArticle", articleId: "art1" };
+    const linkContent = { type: "linkInsert", targetUrl: "https://acme.example/pricing" };
+
+    it("parses a cart whose lines carry no provider", async () => {
+      const { api } = stubFetch(json(200, { data: neutralCart }));
+
+      await expect(api.backlinkCart.get("p1")).resolves.toEqual({ data: neutralCart });
+    });
+
+    it("keeps the saved content of the cart lines", async () => {
+      const saved = {
+        ...cart,
+        items: [
+          { ...neutralLine, content: articleContent },
+          { ...neutralLine, offerId: "a-77", type: "linkInsert", content: linkContent },
+        ],
+      };
+      const { api } = stubFetch(json(200, { data: saved }));
+
+      const result = await api.backlinkCart.get("p1");
+
+      expect(result.data.items).toMatchObject([{ content: articleContent }, { content: linkContent }]);
+    });
+
+    it("posts each line's content unchanged", async () => {
+      const items = [
+        { ...neutralRef, content: articleContent },
+        { offerId: "a-77", url: "https://news.example/other", content: linkContent },
+      ] as BacklinkCartItemRef[];
+      const { api, calls } = stubFetch(json(200, { data: cart, rejected: [], contentProblems: [] }));
+
+      await api.backlinkCart.addItems("p1", items);
+
+      expect(JSON.parse(calls[0].init.body as string)).toEqual({ items });
+    });
+
+    it("keeps the content problems of an added line", async () => {
+      const contentProblems = [{ offerId: "b-4821", url: "https://news.example/post", code: "ARTICLE_NOT_FOUND" }];
+      const { api } = stubFetch(json(200, { data: cart, rejected: [], contentProblems }));
+
+      await expect(api.backlinkCart.addItems("p1", [ref])).resolves.toMatchObject({ contentProblems });
+    });
+
+    it("keeps a content problem code added later", async () => {
+      const contentProblems = [{ offerId: "b-4821", url: "https://news.example/post", code: "ARTICLE_ARCHIVED" }];
+      const { api } = stubFetch(json(200, { data: cart, rejected: [], contentProblems }));
+
+      await expect(api.backlinkCart.addItems("p1", [ref])).resolves.toMatchObject({ contentProblems });
+    });
+
+    it("still parses a cart whose line carries a content type added later", async () => {
+      const content = { type: "pressRelease", releaseId: "r1" };
+      const { api } = stubFetch(json(200, { data: { ...neutralCart, items: [{ ...neutralLine, content }] } }));
+
+      await expect(api.backlinkCart.get("p1")).resolves.toMatchObject({ data: { items: [{ offerId: "b-4821" }] } });
+    });
+
+    it("answers an empty list of content problems when the API sends none", async () => {
+      const { api } = stubFetch(json(200, { data: cart, rejected: [] }));
+
+      await expect(api.backlinkCart.addItems("p1", [ref])).resolves.toMatchObject({ contentProblems: [] });
+    });
+
+    it("parses rejected references that carry no provider", async () => {
+      const rejected = [{ offerId: "a-9", url: "https://gone.example/a" }];
+      const { api } = stubFetch(json(200, { data: neutralCart, rejected }));
+
+      await expect(api.backlinkCart.addItems("p1", [ref])).resolves.toMatchObject({ rejected });
+    });
+
+    it("deletes a line by neutral offer id and page without a provider", async () => {
+      const { api, calls } = stubFetch(json(200, { data: { ...cart, items: [], totals: [] } }));
+
+      await api.backlinkCart.removeItem("p1", neutralRef as BacklinkCartItemRef);
+
+      expect(Object.fromEntries(new URL(calls[0].url).searchParams)).toEqual(neutralRef);
+    });
+
+    it("parses source offers that carry no provider", async () => {
+      const offers = [
+        {
+          offerId: "a-77",
+          type: "sponsoredArticle",
+          scope: "article",
+          price: 450,
+          currency: "PLN",
+          isFollow: true,
+          isPermanent: true,
+        },
+      ];
+      const offer = {
+        available: true,
+        price: 450,
+        currency: "PLN",
+        linkInsert: false,
+        mention: false,
+        linkOrMentionPriceFrom: null,
+        linkOrMentionCurrency: null,
+        domainRank: null,
+        monthlyVisits: null,
+        offers,
+      };
+      const { api } = stubFetch(
+        json(200, { data: [{ domain: "g2.com", sourceOccurrences: 4, share: 10, ownDomain: false, offer }], nextCursor: null })
+      );
+
+      const result = await api.sources.list("p1", { includeOffers: true });
+
+      expect(result.data[0].offer?.offers).toEqual(offers);
     });
 
     it("throws the API's reason when the cart is full", async () => {

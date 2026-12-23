@@ -2,9 +2,10 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
 import { MAX_LIMIT, dateRangeShape, modelFilterShape, promptScopeShape } from "../schemas/common.js";
-import { ANSWER_BRAND_PRESENCE, AnswerSchema, CitedDomainSchema, CitedPageSchema, NextCursorSchema } from "../schemas/prompteye.js";
+import { ANSWER_BRAND_PRESENCE, AnswerSchema, CitedPageSchema, NextCursorSchema } from "../schemas/prompteye.js";
 import { widgetMeta, widgetUri } from "../widgets.js";
 import { CITED_DOMAINS } from "./glossary.js";
+import { PublicCitedDomainSchema, toPublicCitedDomain } from "./supplier.mapper.js";
 import { READ_ONLY, handled, ok, type ToolContext } from "./result.js";
 import { projectIdShape } from "./project-id.js";
 
@@ -29,15 +30,16 @@ export function registerSourceTools(server: McpServer, { client }: ToolContext):
         "Narrow the count to one prompt (`promptId`), one prompt group (`groupId`), or one category — " +
         "`categoryId` alone, or `categoryId` with `subcategoryId` — the same way the app's own screens " +
         "narrow it. Give at most one of these; combining them fails. list_source_pages does not take them.\n\n" +
-        "`includeOffers` adds the WhitePress and Linkhouse offers for each cited domain: a new sponsored article " +
+        "`includeOffers` adds the placement offers for each cited domain: a new sponsored article " +
         "(`price`), a link insert in an existing article (`linkInsert`) or a mention in an existing article " +
         "(`mention`), the latter two priced by `linkOrMentionPriceFrom`; plus DR and estimated monthly visits. " +
-        "Linkhouse offers appear only for accounts that have Linkhouse enabled. Each domain's `offers` list every " +
-        "placement with its `provider`, `offerId`, type, scope, price, currency, follow and permanence; when the " +
-        "user wants to buy, pass `offerId` and `provider` to add_to_backlink_cart. Use it to build a " +
+        "Which offers appear depends on the account. Each domain's `offers` list every " +
+        "placement with its `offerId`, type, scope, price, currency, follow and permanence; when the " +
+        "user wants to buy, pass `offerId` to add_to_backlink_cart. Mentions cannot be ordered. Use it to build a " +
         "shortlist of cited domains where the brand can buy a placement and rank them by cost per citation — the " +
         "cheapest available price (`price` or `linkOrMentionPriceFrom`) divided by sourceOccurrences, which you " +
-        "compute yourself. Link and mention offers are checked in the background, so a domain seen for the first " +
+        "compute yourself. For a purchase, rank by the prices of the `sponsoredArticle` and `linkInsert` entries " +
+        "in `offers` instead, because `linkOrMentionPriceFrom` may be a mention's price. Link and mention offers are checked in the background, so a domain seen for the first " +
         "time may show none yet; calling again later can fill it. The own domain never carries an offer. The call " +
         "takes noticeably longer because the offers are fetched, so before passing it ASK the user whether they " +
         "want offers — unless the user already asked for prices, sponsored publications or where to buy articles, " +
@@ -60,11 +62,11 @@ export function registerSourceTools(server: McpServer, { client }: ToolContext):
           .boolean()
           .optional()
           .describe(
-            "Add each cited domain's sponsored publication offers (WhitePress and Linkhouse: availability, price, currency, DR, estimated monthly visits, and the placements in offers[]). Slower; ask the user first."
+            "Add each cited domain's sponsored publication offers (availability, price, currency, DR, estimated monthly visits, and the placements in offers[]). Slower; ask the user first."
           ),
       },
       outputSchema: {
-        data: z.array(CitedDomainSchema),
+        data: z.array(PublicCitedDomainSchema),
         nextCursor: NextCursorSchema,
         projectName: z.string(),
         brand: z.string(),
@@ -78,6 +80,7 @@ export function registerSourceTools(server: McpServer, { client }: ToolContext):
 
         return ok({
           ...page,
+          data: page.data.map(toPublicCitedDomain),
           projectName: project.name,
           brand: project.brand,
           model: args.model ?? null,

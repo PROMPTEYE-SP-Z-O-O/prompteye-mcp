@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { PromptEyeClient } from "../client/prompteye-client.js";
+import { createClient } from "../config.js";
 import { createMcpServer } from "../server.js";
 
 const PROJECT = {
@@ -397,5 +399,158 @@ describe("output schema descriptions", () => {
     const tool = tools.find((candidate) => candidate.name === name);
 
     expect(fieldOf(tool?.outputSchema, path).description).toContain(meaning);
+  });
+});
+
+const SUPPLIER_NAMES = /linkhouse|whitepress/i;
+
+describe("the placement supplier", () => {
+  const PAGE_URL = "https://news.example/post";
+  const PUBLIC_OFFER = {
+    offerId: "b-4821",
+    type: "sponsoredArticle",
+    scope: "portal",
+    price: 120,
+    currency: "PLN",
+    isFollow: true,
+    isPermanent: false,
+  };
+  const OFFER = { provider: "whitepress", ...PUBLIC_OFFER };
+  const CONTENT = { type: "sponsoredArticle", articleId: "art1" };
+  const CART = {
+    projectId: "p1",
+    items: [{ ...OFFER, url: PAGE_URL, domain: "news.example", addedAt: "2026-11-28T09:30:00.000Z", content: CONTENT }],
+    totals: [{ currency: "PLN", amount: 120 }],
+    cartUrl: "https://app.prompteye.com/project/p1/backlink-cart",
+    updatedAt: "2026-11-28T09:30:00.000Z",
+  };
+  const SOURCES = {
+    data: [
+      {
+        domain: "news.example",
+        sourceOccurrences: 4,
+        share: 10,
+        ownDomain: false,
+        offer: {
+          available: true,
+          price: 120,
+          currency: "PLN",
+          linkInsert: false,
+          mention: false,
+          linkOrMentionPriceFrom: null,
+          linkOrMentionCurrency: null,
+          domainRank: null,
+          monthlyVisits: null,
+          offers: [OFFER],
+        },
+      },
+    ],
+    nextCursor: null,
+  };
+  const REJECTED = { provider: "linkhouse", offerId: "a-9", url: "https://gone.example/a" };
+
+  async function callAgainstApi(name: string, args: Record<string, unknown>, answer: unknown): Promise<CallToolResult> {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string | URL) => {
+      const body = new URL(String(url)).pathname === "/v1/projects/p1" ? PROJECT : answer;
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as typeof fetch;
+
+    try {
+      const server = createMcpServer({
+        client: createClient({ token: "pe_live_test_token", baseUrl: "https://api.example" }),
+        baseUrl: "https://api.example",
+      });
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      const client = new Client({ name: "test-client", version: "0.0.0" });
+      await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+      await client.listTools();
+      return (await client.callTool({ name, arguments: args })) as CallToolResult;
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }
+
+  it.each([
+    ["get_backlink_cart", { projectId: "p1" }, { data: CART }],
+    [
+      "add_to_backlink_cart",
+      { projectId: "p1", items: [{ offerId: "b-4821", url: PAGE_URL }] },
+      { data: CART, rejected: [REJECTED] },
+    ],
+    ["remove_from_backlink_cart", { projectId: "p1", offerId: "b-4821", url: PAGE_URL }, { data: CART }],
+    ["list_sources", { projectId: "p1", includeOffers: true }, SOURCES],
+  ])("%s keeps the provider the API still sends out of its output", async (name, args, answer) => {
+    const result = await callAgainstApi(name, args, answer);
+
+    expect(result.isError).toBeFalsy();
+    expect(JSON.stringify(result.structuredContent)).not.toMatch(/"provider"|linkhouse|whitepress/i);
+    expect(JSON.stringify(result.content)).not.toMatch(/provider|linkhouse|whitepress/i);
+    expect(result.content).toEqual([{ type: "text", text: JSON.stringify(result.structuredContent) }]);
+  });
+
+  it("get_backlink_cart answers each line's saved content when the API sends no provider", async () => {
+    const line = { ...CART.items[0], provider: undefined };
+
+    const result = await callAgainstApi("get_backlink_cart", { projectId: "p1" }, { data: { ...CART, items: [line] } });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ data: { items: [{ offerId: "b-4821", content: CONTENT }] } });
+  });
+
+  it("add_to_backlink_cart parses a rejected line of a provider added later and names no supplier", async () => {
+    const rejected = [{ ...REJECTED, provider: "another-marketplace" }];
+
+    const result = await callAgainstApi(
+      "add_to_backlink_cart",
+      { projectId: "p1", items: [{ offerId: "b-4821", url: PAGE_URL }] },
+      { data: CART, rejected }
+    );
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ rejected: [{ offerId: "a-9", url: REJECTED.url }] });
+    expect(JSON.stringify(result)).not.toMatch(/"provider"|another-marketplace|linkhouse|whitepress/i);
+  });
+
+  it("list_sources answers offers the API sends without a provider", async () => {
+    const answer = {
+      ...SOURCES,
+      data: [{ ...SOURCES.data[0], offer: { ...SOURCES.data[0].offer, offers: [PUBLIC_OFFER] } }],
+    };
+
+    const result = await callAgainstApi("list_sources", { projectId: "p1", includeOffers: true }, answer);
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ data: [{ offer: { offers: [PUBLIC_OFFER] } }] });
+  });
+
+  it("is named by no tool's description or schema", async () => {
+    const client = await connectedClient();
+    const { tools } = await client.listTools();
+
+    const naming = tools.filter((tool) => SUPPLIER_NAMES.test(JSON.stringify(tool))).map((tool) => tool.name);
+
+    expect(naming).toEqual([]);
+  });
+
+  it("is not something a tool asks the model to pass as `provider`", async () => {
+    const client = await connectedClient();
+    const { tools } = await client.listTools();
+
+    const asking = tools.filter((tool) => JSON.stringify(tool).includes("`provider`")).map((tool) => tool.name);
+
+    expect(asking).toEqual([]);
+  });
+
+  it("is named by neither the server instructions nor the prompts", async () => {
+    const client = await connectedClient();
+    const { prompts } = await client.listPrompts();
+
+    expect(client.getInstructions()).not.toMatch(SUPPLIER_NAMES);
+    expect(JSON.stringify(prompts)).not.toMatch(SUPPLIER_NAMES);
+  });
+
+  it.each(["manifest.json", "README.md"])("is not named in %s", (file) => {
+    expect(readFileSync(file, "utf8")).not.toMatch(SUPPLIER_NAMES);
   });
 });

@@ -77,6 +77,7 @@ import {
   type Audit,
   type BacklinkCart,
   type BacklinkCartItemRef,
+  type BacklinkCartItemRequest,
   type AuditUsage,
   type BrandAnalysisAvailability,
   type BrandAnalysisRun,
@@ -371,10 +372,10 @@ export class BacklinkCartResource {
     return this.http.get(`${projectPath(projectId)}/backlink-cart`, BacklinkCartResponseSchema, options);
   }
 
-  /** `POST /v1/projects/{projectId}/backlink-cart/items` — adds placements by reference; the ones the marketplace does not know come back as `rejected`. */
+  /** `POST /v1/projects/{projectId}/backlink-cart/items` — adds placements by reference, optionally with content; unknown offers come back as `rejected`, unsaved content as `contentProblems`. */
   addItems(
     projectId: string,
-    items: BacklinkCartItemRef[],
+    items: BacklinkCartItemRequest[],
     options?: RequestOptions
   ): Promise<AddBacklinkCartItemsResult> {
     return this.http.post(

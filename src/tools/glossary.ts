@@ -20,6 +20,30 @@ export const AI_TRAFFIC =
   "counts sessions that actually reached the site from an assistant, while this counts the demand " +
   "behind the question.";
 
+export const BACKLINK_BUYING_STEPS =
+  "To prepare a purchase: (1) find offers with list_sources includeOffers=true; only sponsoredArticle and " +
+  "linkInsert offers can be ordered, mentions cannot; (2) for each sponsored article, pick an article with " +
+  "list_articles whose status is `ready`, `published` or `tracked`, matching it by title and prompt, and confirm " +
+  "it with get_article; a `draft` must first be approved by the user in the PromptEye app; use a different article " +
+  "for each placement unless the user asks otherwise; for each link insert, agree the target page with the user; " +
+  "(3) read the cart with get_backlink_cart, because colleagues share it; (4) before add_to_backlink_cart, show " +
+  "the user every line as offer, page, price, and article title or target page, and wait for an explicit yes to " +
+  "that list; your own get_article check is not consent; ask before replacing content already saved on a line; " +
+  "(5) add_to_backlink_cart with `content`; (6) compare each line's price, type and content in get_backlink_cart " +
+  "with what was agreed, and tell the user about any difference before giving `cartUrl`; (7) give the user " +
+  "`cartUrl`, where they check the cart and pay. You never pay. A sponsored article also needs the project's " +
+  "advertising disclaimer: ask the user to make sure it is set in the app.";
+
+export const BACKLINK_CONTENT_PROBLEMS =
+  "`contentProblems` lists the lines whose content was not saved: a new line is added without it, and a line " +
+  "already in the cart keeps what it had. Fix the cause and add the line again. ARTICLE_NOT_FOUND = the article " +
+  "is not in this project; pick one from this project's list_articles. ARTICLE_NOT_READY = the article is a draft " +
+  "or still being written; ask the user to approve it in the app, or pick one that is `ready`, `published` or " +
+  "`tracked`. CONTENT_TYPE_MISMATCH = the content does not fit the offer's type; send `sponsoredArticle` content " +
+  "for a sponsored article and `linkInsert` content for a link insert. For any other code, tell the user the " +
+  "content was not saved and can be filled in in the app. An article or target page other than the one the user " +
+  "approved needs a new yes.";
+
 export const BUSINESS_PRIORITY =
   "businessPriority is how much the project should bet on a prompt: the average of how close to a " +
   "purchase the question is asked and where the prompt ranks on demand among the project's own " +

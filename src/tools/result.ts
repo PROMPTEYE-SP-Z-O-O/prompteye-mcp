@@ -21,9 +21,6 @@ export const WRITES = {
   openWorldHint: true,
 } as const;
 
-/** A write that leaves the state as it is when repeated with the same input, e.g. adding a line already there. */
-export const IDEMPOTENT_WRITES = { ...WRITES, idempotentHint: true } as const;
-
 /** Changes existing state in a way that can overwrite data or invalidate prior state. */
 export const DESTRUCTIVE_WRITES = {
   readOnlyHint: false,
