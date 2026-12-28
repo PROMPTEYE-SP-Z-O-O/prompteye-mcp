@@ -1,41 +1,36 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { AuditSchema, AuditUsageSchema } from "../schemas/prompteye.js";
+import { AuditRedirectSchema, AuditSchema, AuditUsageSchema } from "../schemas/prompteye.js";
+import { projectIdShape } from "./project-id.js";
 import { READ_ONLY, WRITES, handled, ok, type ToolContext } from "./result.js";
-
-const projectIdShape = (what: string) => ({
-  projectId: z
-    .string()
-    .min(1)
-    .optional()
-    .describe(
-      `${what} to that project's workspace plan instead of the API key holder's own plan. ` +
-        "The project's id is what list_projects reports. Left out, the key holder's own plan is used."
-    ),
-});
 
 export function registerAuditTools(server: McpServer, { client }: ToolContext): void {
   server.registerTool(
     "create_audit",
     {
-      title: "Run a WWW audit on one or more URLs",
+      title: "Start a site audit",
       description:
-        "Audits the given URLs for the on-page signals that help a page get cited by AI assistants: " +
-        "schema markup, breadcrumbs, heading structure, crawlability, authority signals, reading level " +
-        "and writing style.\n\n" +
-        "Running one is instant; auditing takes under a minute. The audit comes back `pending` and " +
-        "turns `success` (or `partial` / `error`) once every URL has been checked — read it with " +
-        "get_audit until it does.\n\n" +
-        "Users pay for audits only with their plan's monthly URL quota — each audited URL consumes " +
-        "1 unit of the limit shown by get_audit_usage. Check get_audit_usage first; a request with " +
-        "more URLs than remaining is rejected with `402 plan_limit_exceeded`. Give projectId " +
-        "to bill to that project's workspace plan; leave it out to bill to the API key holder's own plan.",
+        "Starts an audit of a project's site: PromptEye reads its pages and checks the on-page signals " +
+        "that help a page get cited by AI assistants. One audit covers the site, not a list of pages.\n\n" +
+        "Starting is instant; the audit runs for minutes or hours, depending on the size of the site, and " +
+        "comes back `running`. Do not wait or poll in a loop: tell the user how long it can take, give them " +
+        "the audit id and read it later with get_audit. Do not start another audit for the same site while " +
+        "one is running.\n\n" +
+        "When the site answers from another host, the result is only `redirectsTo`: nothing was started " +
+        "or counted, so call again with that address as url.\n\n" +
+        "A workspace may start a limited number of audits each calendar month, 20 by default; failed " +
+        "audits do not count. With none left, or in a frozen workspace, the API answers 402. Check " +
+        "get_audit_usage first.",
       annotations: WRITES,
       inputSchema: {
-        urls: z.array(z.string().min(1)).min(1).describe("The URLs to audit, each with its protocol."),
-        ...projectIdShape("Bill the audit"),
+        ...projectIdShape,
+        url: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("Address to start from, with its protocol. Left out, the project's domain."),
       },
-      outputSchema: AuditSchema.shape,
+      outputSchema: { ...AuditSchema.partial().shape, ...AuditRedirectSchema.partial().shape },
     },
     async (input) =>
       handled(async () => {
@@ -49,10 +44,12 @@ export function registerAuditTools(server: McpServer, { client }: ToolContext): 
     {
       title: "Read one audit",
       description:
-        "One audit in full: every URL that was audited and, once checked, the nine content signals found " +
-        "on it. Call it after create_audit until `status` is no longer `pending` — each URL carries " +
-        "`analysis` null until its own check finishes. The `totalCost` on each URL is PromptEye's " +
-        "internal AI processing cost in USD, not a charge to the user, and is null until the audit finishes.",
+        "One site audit: its status, score, open issues per priority and every issue with its code " +
+        "(typeId), priority, owner, effort and counts. `score`, `summary` and `issues` are null until " +
+        "`status` is `done`. An issue with `checked` false is a check that could not run, not a finding.\n\n" +
+        "While `status` is `running`, do not wait or poll in a loop: tell the user it can take minutes or " +
+        "hours, give them the audit id and read it later. Do not start another audit for the same site " +
+        "while one is running.",
       annotations: READ_ONLY,
       inputSchema: {
         auditId: z.string().min(1).describe("Id of the audit, as create_audit reports it."),
@@ -69,13 +66,13 @@ export function registerAuditTools(server: McpServer, { client }: ToolContext): 
   server.registerTool(
     "get_audit_usage",
     {
-      title: "Check the monthly audit URL quota",
+      title: "Check the monthly site audit quota",
       description:
-        "How many URLs the relevant plan may audit this calendar month, how many have been audited " +
-        "already, and how many remain — the same quota create_audit checks itself. Give projectId to " +
-        "read the quota billed to that project's workspace; leave it out for the API key holder's own plan.",
+        "How many site audits the workspace of a project may start this calendar month (UTC), how many " +
+        "it has started and how many remain — the same limit create_audit checks itself. Failed audits " +
+        "are not counted.",
       annotations: READ_ONLY,
-      inputSchema: projectIdShape("Read the quota billed"),
+      inputSchema: projectIdShape,
       outputSchema: AuditUsageSchema.shape,
     },
     async (args) =>
