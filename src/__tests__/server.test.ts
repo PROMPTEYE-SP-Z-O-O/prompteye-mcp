@@ -387,7 +387,7 @@ describe("output schema descriptions", () => {
     ["get_crawl_health", ["assessments", "[]", "level"], "ok, warning or critical"],
     ["generate_prompt_suggestions", ["skipped"], "set exactly when runId is null"],
     ["get_brand_analysis_run", ["sentiment"], "null until ready"],
-    ["get_audit", ["results", "[]", "analysis"], "null until status is success"],
+    ["get_audit", ["issues"], "null until status is done"],
     ["get_topical_map", ["pillar"], "null until ready"],
   ])("%s advertises what %j means", async (name, path, meaning) => {
     const client = await connectedClient();

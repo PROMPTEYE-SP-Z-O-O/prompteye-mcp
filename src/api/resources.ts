@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { HttpClient, RequestOptions } from "./http.js";
 import {
   AcceptedPromptSuggestionSchema,
@@ -7,6 +8,7 @@ import {
   AnalyticsSourcePageSchema,
   AnalyticsSummarySchema,
   AnswerPageSchema,
+  AuditRedirectSchema,
   AuditSchema,
   AuditUsageSchema,
   ArticleSchemaMarkupSchema,
@@ -71,6 +73,7 @@ import {
   type AnalyticsSource,
   type AnalyticsSummary,
   type Audit,
+  type AuditRedirect,
   type AuditUsage,
   type BrandAnalysisAvailability,
   type BrandAnalysisRun,
@@ -602,20 +605,20 @@ export class BrandAnalysisResource {
   }
 }
 
-export type AuditUsageParams = { projectId?: string };
+export type AuditUsageParams = { projectId: string };
 
 export class AuditsResource {
   constructor(private readonly http: HttpClient) {}
 
-  create(input: CreateAuditInput, options?: RequestOptions): Promise<Audit> {
-    return this.http.post("/v1/audits", input, AuditSchema, options);
+  create(input: CreateAuditInput, options?: RequestOptions): Promise<Audit | AuditRedirect> {
+    return this.http.post("/v1/audits", input, z.union([AuditSchema, AuditRedirectSchema]), options);
   }
 
   get(auditId: string, options?: RequestOptions): Promise<Audit> {
     return this.http.get(`/v1/audits/${encodeURIComponent(auditId)}`, AuditSchema, options);
   }
 
-  usage(params: AuditUsageParams = {}, options?: RequestOptions): Promise<AuditUsage> {
+  usage(params: AuditUsageParams, options?: RequestOptions): Promise<AuditUsage> {
     return this.http.get("/v1/audits/usage", AuditUsageSchema, { ...options, query: params });
   }
 }

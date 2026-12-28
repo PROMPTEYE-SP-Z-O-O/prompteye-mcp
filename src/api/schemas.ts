@@ -641,74 +641,54 @@ export const BrandAnalysisAvailabilitySchema = z.object({
     .describe("When the most recent tracking result of the project was taken. null = none yet."),
 });
 
-const auditPresenceCheck = z
-  .object({
-    present: z.boolean().describe("Whether the page has this element."),
-    status: z.boolean().describe("Whether it passes the check."),
-    message: z.string().nullable().describe("Explanation of the finding."),
-  })
-  .nullable();
-
-export const AuditAnalysisSchema = z.object({
-  howToSchema: auditPresenceCheck,
-  organisation: auditPresenceCheck,
-  breadcrumb: auditPresenceCheck,
-  faqSchema: auditPresenceCheck,
-  contentStructure: z.object({ h1: z.boolean(), headings: z.boolean(), rawMessage: z.string().nullable() }).nullable(),
-  crawlability: z
-    .object({ metaRobotsTag: z.boolean(), canonicalTag: z.boolean(), rawMessage: z.string().nullable() })
-    .nullable(),
-  authoritySignals: z
-    .object({
-      authorInfo: z.boolean(),
-      outboundLinks: z.boolean(),
-      reputableOutboundLinks: z.boolean(),
-      missingItems: z.array(z.string()).nullable(),
-      rawMessage: z.string().nullable(),
-    })
-    .nullable(),
-  readingLevel: z
-    .object({
-      readingAge: z.number(),
-      recommendedMinAge: z.number(),
-      recommendedMaxAge: z.number(),
-      notes: z.string().nullable(),
-    })
-    .nullable(),
-  writingStyle: z
-    .object({ declarativePercent: z.number(), descriptivePercent: z.number(), notes: z.string().nullable() })
-    .nullable(),
+const AuditSummarySchema = z.object({
+  P1: z.number().describe("Open issues that most need fixing."),
+  P2: z.number().describe("Open issues worth fixing soon."),
+  P3: z.number().describe("Open issues of low priority."),
 });
 
-export const AuditUrlResultSchema = z.object({
-  url: z.string(),
-  status: z.string().describe("pending, success or error."),
-  error: z.string().nullable(),
-  totalCost: z.number().nullable().describe(
-    "PromptEye's internal AI processing cost in USD, not a charge to the user. null until the audit finishes."
-  ),
-  analysis: AuditAnalysisSchema.nullable().describe(
-    "The nine content checks run on the URL. null until status is success."
-  ),
+const AuditIssueSchema = z.object({
+  typeId: z.string().describe("Stable code of the issue, the same for the same problem in every audit."),
+  level: z.string().describe("Priority: P1, P2 or P3."),
+  owner: z.string().describe("Who usually fixes it: dev, editorial or admin."),
+  effort: z.string().describe("How much work the fix is: 5min, 1h or large."),
+  objectsCount: z.number().describe("How many places on the site have this issue."),
+  pagesCount: z.number().describe("How many pages have this issue."),
+  checked: z.boolean().describe("false = the check could not run on the site, so the entry is not a finding."),
+  acknowledged: z.boolean().describe("Whether the team marked the issue as accepted."),
+  intentional: z.boolean().describe("Whether the team marked the issue as intentional."),
+  name: z.string().optional().describe("Name of the issue in English, when the API sends one."),
+  meaning: z.string().optional().describe("Why the issue matters, when the API sends it."),
+  howToFix: z.string().optional().describe("What to change, when the API sends it."),
 });
 
 export const AuditSchema = z.object({
   id: z.string(),
-  projectId: z.string().nullable().describe("The project this audit was billed to. null = run without one."),
-  status: z
-    .string()
-    .describe(
-      "pending the moment it is requested; success once every URL succeeded, partial when only some did, error when none did."
-    ),
+  projectId: z.string(),
+  url: z.string().describe("The address the audit started from."),
+  status: z.string().describe("running the moment it is started, then done, or failed when the site could not be audited."),
   startDate: timestamp("When the audit started"),
   endDate: z.string().nullable().describe("When it finished, ISO 8601 in UTC. null = not finished yet."),
-  duration: z.number().nullable().describe("How long the audit took, in seconds."),
-  numberOfUrls: z.number(),
-  results: z.array(AuditUrlResultSchema),
+  score: z.number().nullable().describe("Site score from 0 to 100. null until status is done."),
+  urlCount: z.number().nullable().describe("How many addresses the audit found."),
+  pageCount: z.number().nullable().describe("How many pages the audit read."),
+  summary: AuditSummarySchema.nullable().describe(
+    "Open issues per priority, without the unchecked, acknowledged and intentional ones. null until status is done."
+  ),
+  issues: z
+    .array(AuditIssueSchema)
+    .nullable()
+    .describe("Every issue found, plus the checks that could not run (checked false). null until status is done."),
+});
+
+export const AuditRedirectSchema = z.object({
+  redirectsTo: z
+    .string()
+    .describe("The site answers from this other host. Nothing was started or counted: create_audit again with it as url."),
 });
 
 export const AuditUsageSchema = z.object({
-  limit: z.number().describe("How many URLs the plan allows to audit this calendar month."),
+  limit: z.number().describe("How many site audits the workspace may start this calendar month."),
   used: z.number(),
   remaining: z.number(),
 });
@@ -1213,7 +1193,7 @@ export type CreateCategoryInput = { name: string; parentCategoryId?: string };
 
 export type AcceptPromptSuggestionInput = { promptText?: string };
 
-export type CreateAuditInput = { urls: string[]; projectId?: string };
+export type CreateAuditInput = { projectId: string; url?: string };
 
 export type CreateTopicalMapInput = { topic: string; language: string };
 
@@ -1228,6 +1208,7 @@ export type Answer = z.infer<typeof AnswerSchema>;
 export type BrandAnalysisRun = z.infer<typeof BrandAnalysisRunSchema>;
 export type BrandAnalysisAvailability = z.infer<typeof BrandAnalysisAvailabilitySchema>;
 export type Audit = z.infer<typeof AuditSchema>;
+export type AuditRedirect = z.infer<typeof AuditRedirectSchema>;
 export type AuditUsage = z.infer<typeof AuditUsageSchema>;
 export type TopicalMapSummary = z.infer<typeof TopicalMapSummarySchema>;
 export type TopicalMap = z.infer<typeof TopicalMapSchema>;
@@ -1571,7 +1552,7 @@ export type TrafficSitemapPage = z.infer<typeof TrafficSitemapPageSchema>;
 export type TrafficCrawlHealth = z.infer<typeof TrafficCrawlHealthSchema>;
 
 export const FeedbackSchema = z.object({
-  id: z.string(),
+  status: z.string().describe("sent = the report reached the PromptEye team."),
   receivedAt: timestamp("When PromptEye received the report"),
 });
 

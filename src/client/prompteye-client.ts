@@ -18,6 +18,7 @@ import type {
   AnalyticsSummary,
   ArticleSchemaMarkup,
   Audit,
+  AuditRedirect,
   AuditUsage,
   BrandAnalysisAvailability,
   BrandAnalysisRun,
@@ -149,7 +150,7 @@ export type CrawlHealthQuery = DateRange & { kind: TrafficKind; vendor?: string 
 export type CrawlQuery = PageQuery & Omit<BotTrafficFilters, "status">;
 export type SitemapQuery = PageQuery & { active?: "true" | "false" };
 
-export type AuditUsageQuery = { projectId?: string };
+export type AuditUsageQuery = { projectId: string };
 
 /**
  * Every call the MCP server makes against PromptEye, shaped exactly as the API
@@ -257,7 +258,7 @@ export interface PromptEyeClient {
   getBrandAnalysisAvailability(projectId: string): Promise<BrandAnalysisAvailability>;
   getBrandAnalysisRun(projectId: string, runId: string): Promise<BrandAnalysisRun>;
 
-  createAudit(input: CreateAuditInput): Promise<Audit>;
+  createAudit(input: CreateAuditInput): Promise<Audit | AuditRedirect>;
   getAudit(auditId: string): Promise<Audit>;
   getAuditUsage(query: AuditUsageQuery): Promise<AuditUsage>;
 
