@@ -1102,7 +1102,7 @@ export type CreateReportInput = {
   /** The brand's domain; a report generated for it in the last 30 days is reused. */
   website?: string;
   /** ISO 3166-1 alpha-2. */
-  country?: string;
+  country: string;
   language?: string;
   reach?: (typeof REPORT_REACH)[number];
   place?: string;

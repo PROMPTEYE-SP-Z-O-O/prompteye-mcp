@@ -8,6 +8,8 @@ import { PUBLIC_REPORTS } from "./glossary.js";
 import { READ_ONLY, WRITES, handled, ok, type ToolContext } from "./result.js";
 
 export const REPORT_WIDGET = "report";
+const REPORT_LANGUAGES = ["en", "pl", "de", "es"] as const;
+const REPORTS_MAX_LIMIT = 50;
 
 export function registerReportTools(server: McpServer, { client, baseUrl }: ToolContext): void {
   server.registerTool(
@@ -46,8 +48,17 @@ export function registerReportTools(server: McpServer, { client, baseUrl }: Tool
           .min(3)
           .optional()
           .describe("The brand's domain, without protocol. It is what a cached report is matched on."),
-        country: z.string().length(2).optional().describe("Market as an ISO 3166-1 alpha-2 code, e.g. PL."),
-        language: z.string().length(2).optional().describe("Language of the prompts, as a two-letter code."),
+        country: z
+          .string()
+          .length(2)
+          .describe(
+            "Market the report is taken in, as an ISO 3166-1 alpha-2 code, e.g. PL, in either letter case. " +
+              "It has to be a market PromptEye supports; GLOB is not accepted."
+          ),
+        language: z
+          .enum(REPORT_LANGUAGES)
+          .optional()
+          .describe("Language of the report and its email. Inferred from the website when absent."),
         reach: z
           .enum(REPORT_REACH)
           .optional()
@@ -136,8 +147,8 @@ export function registerReportTools(server: McpServer, { client, baseUrl }: Tool
           "  email: string;     // required — where the finished report is sent",
           "  agencyId: string;  // required — the account the report is booked to",
           "  website?: string;  // domain without protocol; a report made for it in the last 30 days is reused",
-          "  country?: string;  // ISO 3166-1 alpha-2, e.g. pl",
-          "  language?: string; // two-letter code",
+          "  country: string;   // required — supported market, ISO 3166-1 alpha-2, e.g. pl",
+          `  language?: ${REPORT_LANGUAGES.map((language) => `"${language}"`).join(" | ")}; // inferred from the website when absent`,
           "  reach?: Reach;     // defaults to national",
           "  place?: string;    // city or region, free text up to 500 characters",
           "  utm?: string;      // campaign the lead came from, kept on the report and in its link",
@@ -159,7 +170,16 @@ export function registerReportTools(server: McpServer, { client, baseUrl }: Tool
         "whether the report has been converted into a tracked project. Sorting the work by " +
         "contactCount is how the interested leads are found.",
       annotations: READ_ONLY,
-      inputSchema: paginationShape,
+      inputSchema: {
+        ...paginationShape,
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(REPORTS_MAX_LIMIT)
+          .optional()
+          .describe(`How many reports to return, at most ${REPORTS_MAX_LIMIT}. Defaults to ${REPORTS_MAX_LIMIT}.`),
+      },
       outputSchema: { data: z.array(ReportSchema), nextCursor: NextCursorSchema },
     },
     async (args) =>
