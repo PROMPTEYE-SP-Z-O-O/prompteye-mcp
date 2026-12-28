@@ -28,6 +28,10 @@ async function connectedClient(calls: unknown[]): Promise<Client> {
       calls.push(input);
       return { report: CREATED_REPORT, reused: false };
     },
+    listReports: async (query: unknown) => {
+      calls.push(query);
+      return { data: [], nextCursor: null };
+    },
   } as unknown as PromptEyeClient;
 
   const server = new McpServer({ name: "test", version: "0.0.0" });
@@ -100,5 +104,34 @@ describe("create_report place field input schema", () => {
 
     expect(result.isError).toBeFalsy();
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe("create_report and list_reports limits of the API", () => {
+  const order = { brand: "Test Brand", email: "lead@test.example", country: "PL" };
+
+  it.each([
+    ["a missing country", { country: undefined }],
+    ["a language the report cannot be written in", { language: "fr" }],
+  ])("rejects %s", async (_case, override) => {
+    const calls: unknown[] = [];
+    const client = await connectedClient(calls);
+
+    const result = await client.callTool({ name: "create_report", arguments: { ...order, ...override } });
+
+    expect(result.isError).toBe(true);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("lists at most 50 reports a page", async () => {
+    const calls: unknown[] = [];
+    const client = await connectedClient(calls);
+
+    const tooMany = await client.callTool({ name: "list_reports", arguments: { limit: 51 } });
+    const most = await client.callTool({ name: "list_reports", arguments: { limit: 50 } });
+
+    expect(tooMany.isError).toBe(true);
+    expect(most.isError).toBeFalsy();
+    expect(calls).toEqual([{ limit: 50 }]);
   });
 });
