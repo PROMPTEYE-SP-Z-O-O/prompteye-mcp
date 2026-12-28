@@ -397,7 +397,7 @@ describe("PromptEyeApi", () => {
   });
 
   it("posts a missing-capability report with the key", async () => {
-    const feedback = { id: "f1", receivedAt: "2026-09-29T15:40:00.000Z" };
+    const feedback = { status: "sent", receivedAt: "2026-09-29T15:40:00.000Z" };
     const { api, calls } = stubFetch(json(201, feedback));
 
     const result = await api.feedback.create({
@@ -1164,33 +1164,71 @@ describe("PromptEyeApi", () => {
   });
 
   describe("audits", () => {
-    const audit = {
-      id: "a1",
-      projectId: null,
-      status: "pending",
+    const running = {
+      id: "5b3f1c0e-8a2d-4e6b-9c1f-2d7a4b8e9f10",
+      projectId: "p1",
+      url: "https://example.com/",
+      status: "running",
       startDate: "2026-09-28T09:24:11.000Z",
       endDate: null,
-      duration: null,
-      numberOfUrls: 1,
-      results: [{ url: "https://example.com/pricing", status: "pending", error: null, totalCost: null, analysis: null }],
+      score: null,
+      urlCount: null,
+      pageCount: null,
+      summary: null,
+      issues: null,
+    };
+    const issue = {
+      typeId: "title_missing_or_duplicate",
+      level: "P1",
+      owner: "editorial",
+      effort: "5min",
+      objectsCount: 3,
+      pagesCount: 3,
+      checked: true,
+      acknowledged: false,
+      intentional: false,
+    };
+    const done = {
+      ...running,
+      status: "done",
+      endDate: "2026-09-28T09:25:02.000Z",
+      score: 72,
+      urlCount: 140,
+      pageCount: 96,
+      summary: { P1: 1, P2: 0, P3: 0 },
+      issues: [issue],
     };
 
-    it("posts the URLs to audit", async () => {
-      const { api, calls } = stubFetch(json(201, audit));
+    it("starts a site audit for a project", async () => {
+      const { api, calls } = stubFetch(json(201, running));
 
-      await expect(api.audits.create({ urls: ["https://example.com/pricing"] })).resolves.toEqual(audit);
+      await expect(api.audits.create({ projectId: "p1", url: "https://example.com/" })).resolves.toEqual(running);
       expect(calls[0].url).toBe(`${BASE_URL}/v1/audits`);
-      expect(JSON.parse(calls[0].init.body as string)).toEqual({ urls: ["https://example.com/pricing"] });
+      expect(JSON.parse(calls[0].init.body as string)).toEqual({ projectId: "p1", url: "https://example.com/" });
     });
 
-    it("reads an audit and the quota billed to a project", async () => {
-      const read = stubFetch(json(200, audit));
-      await expect(read.api.audits.get("a1")).resolves.toEqual(audit);
-      expect(read.calls[0].url).toBe(`${BASE_URL}/v1/audits/a1`);
+    it("answers where the site lives when it redirects to another host", async () => {
+      const redirect = { redirectsTo: "https://www.example.com/" };
+      const { api } = stubFetch(json(200, redirect));
 
-      const usage = stubFetch(json(200, { limit: 100, used: 12, remaining: 88 }));
-      await expect(usage.api.audits.usage({ projectId: "p1" })).resolves.toEqual({ limit: 100, used: 12, remaining: 88 });
-      expect(usage.calls[0].url).toBe(`${BASE_URL}/v1/audits/usage?projectId=p1`);
+      await expect(api.audits.create({ projectId: "p1" })).resolves.toEqual(redirect);
+    });
+
+    it.each([
+      ["with issue texts", { ...done, issues: [{ ...issue, name: "Missing title", meaning: "Why", howToFix: "How" }] }],
+      ["with issue codes alone", done],
+    ])("reads a finished audit %s", async (_label, audit) => {
+      const { api, calls } = stubFetch(json(200, audit));
+
+      await expect(api.audits.get("a1")).resolves.toEqual(audit);
+      expect(calls[0].url).toBe(`${BASE_URL}/v1/audits/a1`);
+    });
+
+    it("reads the quota of a project's workspace", async () => {
+      const { api, calls } = stubFetch(json(200, { limit: 20, used: 0, remaining: 20 }));
+
+      await expect(api.audits.usage({ projectId: "p1" })).resolves.toEqual({ limit: 20, used: 0, remaining: 20 });
+      expect(calls[0].url).toBe(`${BASE_URL}/v1/audits/usage?projectId=p1`);
     });
   });
 
